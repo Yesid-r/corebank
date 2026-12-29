@@ -1,0 +1,16 @@
+spring:
+  application:
+    name: "corebank360"
+  devtools:
+    add-properties: false
+adapters:
+  r2dbc:
+    host: "${DB_HOST:localhost}"
+    port: "${DB_PORT:5432}"
+    database: "${DB_NAME:corebank}"
+    schema: "public"
+    username: "${DB_USER:corebank_api}"
+    password: "${DB_PASSWORD}"
+    pool-size: 15
+    acquire-timeout: "5s"
+    lock-timeout: "2s"

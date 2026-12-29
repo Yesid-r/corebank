@@ -1,0 +1,22 @@
+dependencies {
+    implementation 'org.springframework.boot:spring-boot-starter-data-r2dbc'
+    implementation 'org.postgresql:r2dbc-postgresql'
+    implementation 'tools.jackson.core:jackson-databind'
+
+    // Flyway y JDBC solo existen en las pruebas: la API no los lleva (ADR-003)
+    testImplementation 'org.testcontainers:testcontainers-postgresql'
+    testImplementation 'org.flywaydb:flyway-core'
+    testImplementation 'org.springframework:spring-jdbc'
+    testImplementation project(':usecase')
+    testRuntimeOnly 'org.flywaydb:flyway-database-postgresql'
+    testRuntimeOnly 'org.postgresql:postgresql'
+}
+
+tasks.named('test') {
+    def migrations = rootProject.file('../database/migrations')
+    inputs.dir(migrations)
+    systemProperty 'corebank.migrations', migrations.absolutePath
+}
+
+// Cada mutación arrancaría su propio PostgreSQL. Las pruebas de mutación se quedan en el dominio.
+tasks.matching { it.name == 'pitest' }.configureEach { enabled = false }

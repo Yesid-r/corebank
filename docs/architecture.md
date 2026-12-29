@@ -120,5 +120,6 @@ La garantía es **al menos una vez**. El publicador puede caerse entre publicar 
 | [003](adr/ADR-003-webflux-r2dbc.md) | WebFlux y R2DBC |
 | [004](adr/ADR-004-idempotencia.md) | Idempotencia dentro de la transacción |
 | [005](adr/ADR-005-scaffold.md) | Scaffold de Bancolombia |
+| [006](adr/ADR-006-identificadores.md) | UUIDv7 y BIGINT |
 
-Outbox y el monolito modular recibirán su propio ADR al implementarse.
+Outbox y el monolito modular recibirán su propio ADR al implementarse. Las decisiones pequeñas están en la [bitácora](decisiones.md).
