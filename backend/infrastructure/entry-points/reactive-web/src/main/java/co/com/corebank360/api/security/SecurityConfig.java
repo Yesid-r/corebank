@@ -41,7 +41,7 @@ public class SecurityConfig {
                 .authorizeExchange(routes -> routes
                         .pathMatchers(HttpMethod.GET, "/actuator/health/**", "/openapi.yaml").permitAll()
                         .pathMatchers("/api/v1/customers/**").hasRole("operator")
-                        .pathMatchers("/api/v1/transfers/**").hasRole("customer")
+                        .pathMatchers("/api/v1/transfers/**", "/api/v1/accounts/**").hasRole("customer")
                         .anyExchange().denyAll())
                 .oauth2ResourceServer(server -> server
                         .authenticationEntryPoint(unauthenticated)

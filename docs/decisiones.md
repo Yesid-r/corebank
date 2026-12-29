@@ -249,3 +249,41 @@ Cada una responde tres cosas: qué se hizo, por qué, y qué pasaría con la opc
 **Por qué:** ese segundo flujo es cómodo, pero la aplicación ve la contraseña, y OAuth 2.1 lo elimina. Aquí existe solo en el realm de ejemplo.
 
 **Los tokens no llevan nombre ni correo.** La API no los necesita, y un token termina copiado en muchos sitios.
+
+## 31. Paginar con un cursor
+
+**Qué:** cada página de movimientos dice cuál fue su último movimiento, y la siguiente empieza justo después.
+
+**Por qué, primero lo correcto:** con `OFFSET 20`, "la segunda página" significa "salta 20". Si llega un movimiento mientras lees, todo se corre un puesto y el último de la página 1 aparece otra vez en la 2. Una prueba lee de a 3 mientras llegan 60 movimientos nuevos: los 40 que ya estaban salen una sola vez.
+
+**Y también es más rápido.** Medido en PostgreSQL 18 con un millón de líneas repartidas en mil cuentas, para leer 20 movimientos antiguos:
+
+| Forma | Bloques leídos | Tiempo |
+|---|---|---|
+| `OFFSET 900` | 1.011 | 1,30 ms |
+| Cursor, sin el índice nuevo | 265 | 1,29 ms |
+| Cursor, con el índice nuevo | 23 | 0,05 ms |
+
+`OFFSET` lee y descarta todo lo anterior, así que empeora con cada página. El cursor cuesta lo mismo en la primera que en la última.
+
+**La opción obvia:** `LIMIT 20 OFFSET 20`. Con 50 filas de prueba no se nota ninguno de los dos problemas.
+
+**Lo que se pierde:** no se puede saltar a "la página 7", solo a la siguiente.
+
+## 32. Ordenar por el número de línea, no por la fecha
+
+**Qué:** el extracto se ordena por el número que PostgreSQL asigna a cada línea del ledger.
+
+**Por qué:** dos movimientos pueden tener la misma fecha, y entonces el orden es ambiguo y el cursor puede saltarse uno. El número es único.
+
+**La trampa:** en general, un número menor puede confirmarse después que uno mayor, y un lector lo perdería. Aquí no pasa dentro de una cuenta, porque quien escribe la tiene bloqueada (ADR-002) y pide el número con el bloqueo puesto. Si algún día se escribe en el ledger sin ese bloqueo, esta paginación deja de ser segura.
+
+**El número no sale de la base de datos** (ADR-006): el cursor que ve el cliente es el identificador del asiento, un UUID.
+
+## 33. Una sola comprobación de propiedad
+
+**Qué:** `AccountOwnership` comprueba que la cuenta es de quien llama, y la usan la transferencia, el saldo y los movimientos.
+
+**Por qué:** es la regla de seguridad más importante de la API. Copiada en cada caso de uso, un día alguien corrige dos copias y olvida la tercera.
+
+**La opción obvia:** copiarla, porque son pocas líneas. Con la primera copia todavía no se nota; con la tercera, ya hay que buscarlas.

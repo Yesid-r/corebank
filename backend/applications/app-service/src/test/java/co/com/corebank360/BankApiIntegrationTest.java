@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
 import java.time.Duration;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -82,6 +83,9 @@ class BankApiIntegrationTest {
         assertEquals(first, repeated);
         assertEquals("20.00", balanceOf(ana));
         assertEquals("80.00", balanceOf(luis));
+        assertEquals("20.00", get("ana", ana, "balance", 200).get("available"));
+        assertEquals(2, ((List<?>) get("ana", ana, "movements", 200).get("movements")).size());
+        assertEquals("ACCOUNT_NOT_FOUND", get("luis", ana, "movements", 404).get("code"));
         assertEquals(1, owner.queryForObject("SELECT count(*) FROM transfer WHERE status = 'REJECTED'", Integer.class));
     }
 
@@ -174,6 +178,12 @@ class BankApiIntegrationTest {
                 .bodyValue("grant_type=password&password=solo-pruebas&client_id=" + application + "&username=" + user)
                 .exchange().expectStatus().isOk()
                 .expectBody(Map.class).returnResult().getResponseBody().get("access_token");
+    }
+
+    private Map<?, ?> get(String user, String account, String what, int status) {
+        return client.get().uri("/api/v1/accounts/" + account + "/" + what)
+                .headers(headers -> headers.setBearerAuth(tokenOf(user))).exchange()
+                .expectStatus().isEqualTo(status).expectBody(Map.class).returnResult().getResponseBody();
     }
 
     private static String balanceOf(String account) {

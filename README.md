@@ -4,7 +4,7 @@ Laboratorio de banca digital para practicar decisiones de nivel senior: dinero c
 
 ## Estado
 
-Funciona la API REST sobre PostgreSQL, comprobada con pruebas: registro de clientes, apertura de cuentas y transferencias atómicas e idempotentes. Keycloak emite los tokens y la API comprueba cada uno. Lo que sigue está en el [backlog](docs/backlog.md).
+Funciona la API REST sobre PostgreSQL, comprobada con pruebas: registro de clientes, apertura de cuentas, transferencias atómicas e idempotentes, saldo y movimientos. Keycloak emite los tokens y la API comprueba cada uno. Lo que sigue está en el [backlog](docs/backlog.md).
 
 ## Requisitos
 
@@ -85,8 +85,8 @@ Git Flow: `main` tiene lo entregado, `develop` integra y cada historia usa `feat
 
 ```bash
 git switch develop
-git switch -c feature/CB-008-consultas
+git switch -c feature/CB-009-observabilidad
 # cambios, pruebas y commits
 git switch develop
-git merge --no-ff feature/CB-008-consultas
+git merge --no-ff feature/CB-009-observabilidad
 ```

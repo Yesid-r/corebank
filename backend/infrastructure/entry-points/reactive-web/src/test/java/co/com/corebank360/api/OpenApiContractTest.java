@@ -5,8 +5,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import co.com.corebank360.model.shared.ErrorCode;
 import co.com.corebank360.model.transfer.RejectionReason;
+import co.com.corebank360.usecase.account.GetBalanceUseCase;
 import co.com.corebank360.usecase.account.OpenAccountUseCase;
 import co.com.corebank360.usecase.customer.RegisterCustomerUseCase;
+import co.com.corebank360.usecase.ledger.ListMovementsUseCase;
 import co.com.corebank360.usecase.transfer.ExecuteTransferUseCase;
 import java.lang.reflect.RecordComponent;
 import java.util.Arrays;
@@ -45,6 +47,10 @@ class OpenApiContractTest {
     private OpenAccountUseCase openAccount;
     @MockitoBean
     private RegisterCustomerUseCase registerCustomer;
+    @MockitoBean
+    private GetBalanceUseCase getBalance;
+    @MockitoBean
+    private ListMovementsUseCase listMovements;
 
     private Map<String, Object> contract;
 
@@ -76,7 +82,9 @@ class OpenApiContractTest {
     void theBodiesHaveTheSameFields() {
         for (Class<?> body : List.of(CustomerController.CustomerRequest.class, CustomerController.CustomerResponse.class,
                 AccountController.AccountRequest.class, AccountController.AccountResponse.class,
-                TransferController.TransferRequest.class, TransferController.TransferResponse.class)) {
+                TransferController.TransferRequest.class, TransferController.TransferResponse.class,
+                StatementController.BalanceResponse.class, StatementController.MovementsResponse.class,
+                StatementController.MovementResponse.class)) {
             Set<String> fields = Arrays.stream(body.getRecordComponents()).map(RecordComponent::getName)
                     .collect(Collectors.toSet());
             assertEquals(section(schema(body.getSimpleName()), "properties").keySet(), fields, body.getSimpleName());

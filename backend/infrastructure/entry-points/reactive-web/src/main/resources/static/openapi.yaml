@@ -84,10 +84,58 @@ paths:
         '422': {$ref: '#/components/responses/Problem'}
         '500': {$ref: '#/components/responses/Problem'}
         '503': {$ref: '#/components/responses/Busy'}
+  /api/v1/accounts/{accountId}/balance:
+    get:
+      operationId: getBalance
+      summary: Consulta el saldo de una cuenta propia (rol customer)
+      parameters:
+        - $ref: '#/components/parameters/AccountId'
+      responses:
+        '200':
+          description: Saldo disponible
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BalanceResponse'}
+        '400': {$ref: '#/components/responses/Problem'}
+        '401': {$ref: '#/components/responses/Problem'}
+        '403': {$ref: '#/components/responses/Problem'}
+        '404': {$ref: '#/components/responses/Problem'}
+        '500': {$ref: '#/components/responses/Problem'}
+        '503': {$ref: '#/components/responses/Busy'}
+  /api/v1/accounts/{accountId}/movements:
+    get:
+      operationId: listMovements
+      summary: Lista los movimientos de una cuenta propia, del más nuevo al más viejo (rol customer)
+      parameters:
+        - $ref: '#/components/parameters/AccountId'
+        - name: cursor
+          in: query
+          description: El nextCursor de la página anterior. Sin él se empieza por lo más reciente.
+          schema: {type: string, format: uuid}
+        - name: limit
+          in: query
+          schema: {type: integer, minimum: 1, maximum: 100, default: 20}
+      responses:
+        '200':
+          description: Una página de movimientos
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MovementsResponse'}
+        '400': {$ref: '#/components/responses/Problem'}
+        '401': {$ref: '#/components/responses/Problem'}
+        '403': {$ref: '#/components/responses/Problem'}
+        '404': {$ref: '#/components/responses/Problem'}
+        '500': {$ref: '#/components/responses/Problem'}
+        '503': {$ref: '#/components/responses/Busy'}
 components:
   securitySchemes:
     bearer: {type: http, scheme: bearer, bearerFormat: JWT}
   parameters:
+    AccountId:
+      name: accountId
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
     IdempotencyKey:
       name: Idempotency-Key
       in: header
@@ -169,6 +217,34 @@ components:
         currency: {$ref: '#/components/schemas/Currency'}
         status: {type: string, enum: [COMPLETED]}
         createdAt: {type: string, format: date-time}
+    BalanceResponse:
+      type: object
+      required: [accountId, available, currency, updatedAt]
+      properties:
+        accountId: {type: string, format: uuid}
+        available: {$ref: '#/components/schemas/Amount'}
+        currency: {$ref: '#/components/schemas/Currency'}
+        updatedAt: {type: string, format: date-time}
+    MovementsResponse:
+      type: object
+      required: [movements, nextCursor]
+      properties:
+        movements:
+          type: array
+          items: {$ref: '#/components/schemas/MovementResponse'}
+        nextCursor: {type: [string, 'null'], format: uuid, description: Nulo cuando no hay más movimientos}
+    MovementResponse:
+      type: object
+      required: [id, type, direction, amount, currency, transferId, effectiveAt, recordedAt]
+      properties:
+        id: {type: string, format: uuid}
+        type: {type: string, enum: [OPENING, TRANSFER, REVERSAL, ADJUSTMENT]}
+        direction: {type: string, enum: [IN, OUT]}
+        amount: {$ref: '#/components/schemas/Amount'}
+        currency: {$ref: '#/components/schemas/Currency'}
+        transferId: {type: [string, 'null'], format: uuid}
+        effectiveAt: {type: string, format: date-time, description: Desde cuándo aplica}
+        recordedAt: {type: string, format: date-time, description: Cuándo lo registró el banco}
     Problem:
       type: object
       required: [type, title, status, detail, code]
@@ -191,6 +267,8 @@ components:
             - INVALID_TRANSFER
             - INVALID_CUSTOMER
             - INVALID_ACCOUNT
+            - INVALID_QUERY
+            - ACCOUNT_NOT_FOUND
             - CUSTOMER_NOT_FOUND
             - CUSTOMER_ALREADY_EXISTS
             - CUSTOMER_NOT_OPERATIONAL
