@@ -27,11 +27,13 @@ import org.springframework.web.reactive.result.method.annotation.RequestMappingH
 import org.yaml.snakeyaml.Yaml;
 
 /** Compara el contrato publicado con el código: si uno cambia sin el otro, falla. */
-@WebFluxTest(properties = "cors.allowed-origins=http://localhost:4200")
+@WebFluxTest(properties = {"cors.allowed-origins=http://localhost:4200",
+        "spring.security.oauth2.resourceserver.jwt.jwk-set-uri=http://127.0.0.1:1/llaves"})
 @ContextConfiguration(classes = ApiTest.Api.class)
 class OpenApiContractTest {
     private static final Set<String> COMMON_CODES =
-            Set.of("INVALID_REQUEST", "UNAUTHENTICATED", "NOT_FOUND", "INTERNAL_ERROR");
+            Set.of("INVALID_REQUEST", "UNAUTHENTICATED", "FORBIDDEN",
+                    "IDENTITY_UNAVAILABLE", "NOT_FOUND", "INTERNAL_ERROR");
 
     @Autowired
     private WebTestClient client;

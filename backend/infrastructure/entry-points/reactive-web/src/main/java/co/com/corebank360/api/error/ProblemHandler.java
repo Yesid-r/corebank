@@ -10,6 +10,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.codec.HttpMessageWriter;
 import org.springframework.http.codec.ServerCodecConfigurer;
+import org.springframework.security.authentication.AuthenticationServiceException;
 import org.springframework.stereotype.Component;
 import org.springframework.web.reactive.function.server.ServerResponse;
 import org.springframework.web.reactive.result.view.ViewResolver;
@@ -37,7 +38,8 @@ class ProblemHandler implements WebExceptionHandler {
             return Mono.error(error);
         }
         ProblemDetail problem = Problems.of(error);
-        if (problem.getStatus() == HttpStatus.INTERNAL_SERVER_ERROR.value()) {
+        if (problem.getStatus() == HttpStatus.INTERNAL_SERVER_ERROR.value()
+                || error instanceof AuthenticationServiceException) {
             LOG.error("Error inesperado en {} {}", exchange.getRequest().getMethod(),
                     exchange.getRequest().getPath().value(), error);
         }

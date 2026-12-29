@@ -1,28 +1,48 @@
 package co.com.corebank360;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 
+import java.time.Duration;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
-import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.reactive.server.WebTestClient;
+import org.testcontainers.containers.GenericContainer;
+import org.testcontainers.containers.wait.strategy.Wait;
+import org.testcontainers.lifecycle.Startables;
 import org.testcontainers.postgresql.PostgreSQLContainer;
+import org.testcontainers.utility.MountableFile;
 
-/** La aplicación completa: HTTP real, PostgreSQL real y el usuario limitado de la API. */
+/** La aplicación completa: HTTP, PostgreSQL y Keycloak reales, con el realm y las migraciones del repositorio. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
-@ActiveProfiles("local")
+@ExtendWith(OutputCaptureExtension.class)
 class BankApiIntegrationTest {
     private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:18-alpine");
+    private static final GenericContainer<?> KEYCLOAK = new GenericContainer<>("keycloak/keycloak:26.8.4")
+            .withCommand("start-dev", "--import-realm")
+            .withEnv("DEMO_USERS_PASSWORD", "solo-pruebas")
+            .withCopyFileToContainer(MountableFile.forHostPath(System.getProperty("corebank.realm")),
+                    "/opt/keycloak/data/import/corebank-realm.json")
+            .withExposedPorts(8080)
+            .waitingFor(Wait.forHttp("/realms/corebank").forPort(8080).withStartupTimeout(Duration.ofMinutes(3)));
+    // Los identificadores que el realm de ejemplo asigna a sus usuarios.
+    private static final Map<String, String> SUBJECTS = Map.of(
+            "ana", "0197f000-0000-7000-8000-000000000001", "luis", "0197f000-0000-7000-8000-000000000002");
+    private static final Map<String, String> TOKENS = new ConcurrentHashMap<>();
     private static JdbcTemplate owner;
 
     @LocalServerPort
@@ -30,8 +50,8 @@ class BankApiIntegrationTest {
     private WebTestClient client;
 
     @DynamicPropertySource
-    static void startTheDatabase(DynamicPropertyRegistry properties) {
-        POSTGRES.start();
+    static void startTheServices(DynamicPropertyRegistry properties) {
+        Startables.deepStart(POSTGRES, KEYCLOAK).join();
         var source = new DriverManagerDataSource(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());
         Flyway.configure().dataSource(source)
                 .locations("filesystem:" + System.getProperty("corebank.migrations")).load().migrate();
@@ -41,6 +61,7 @@ class BankApiIntegrationTest {
         properties.add("adapters.r2dbc.port", () -> POSTGRES.getMappedPort(5432));
         properties.add("adapters.r2dbc.database", POSTGRES::getDatabaseName);
         properties.add("adapters.r2dbc.password", () -> "solo-pruebas");
+        properties.add("IDENTITY_ISSUER", BankApiIntegrationTest::issuer);
     }
 
     @BeforeEach
@@ -65,9 +86,35 @@ class BankApiIntegrationTest {
     }
 
     @Test
-    void theSamePersonIsNotRegisteredTwice() {
+    void anotherPersonsAccountLooksLikeOneThatDoesNotExist() {
+        String luis = tokenOf("luis");
+        String someoneElses = owner.queryForObject("""
+                WITH other AS (INSERT INTO customer VALUES (gen_random_uuid(), 'otra', 'CC', '8000001', 'Persona Ficticia',
+                    'ficticia@example.com', 'ACTIVE') RETURNING customer_id)
+                INSERT INTO account SELECT gen_random_uuid(), customer_id, '8000000001', 'SAVINGS', 'COP', 'ACTIVE'
+                FROM other RETURNING account_id::text""", String.class);
+        String missing = UUID.randomUUID().toString();
+
+        assertEquals(problemOf(luis, missing), problemOf(luis, someoneElses));
+    }
+
+    // Mismo Keycloak, misma llave y misma persona, pero pedido desde un cliente que no es de esta API.
+    @Test
+    void aTokenIssuedForAnotherApplicationIsRejected() {
+        client.post().uri("/api/v1/transfers").headers(headers -> headers.setBearerAuth(tokenFrom("admin-cli", "ana")))
+                .exchange().expectStatus().isUnauthorized();
+    }
+
+    @Test
+    void neitherDocumentsNorTokensReachTheLogs(CapturedOutput output) {
         register("eva", "7000001", 201);
         register("otra-eva", "7.000.001", 409);
+        client.post().uri("/api/v1/transfers").headers(h -> h.setBearerAuth("token-secreto")).exchange()
+                .expectStatus().isUnauthorized();
+
+        assertFalse(output.getAll().contains("7000001"));
+        assertFalse(output.getAll().contains("token-secreto"));
+        assertFalse(output.getAll().contains("eyJ"));
     }
 
     @Test
@@ -78,12 +125,13 @@ class BankApiIntegrationTest {
 
     private String openAccount(String user, String deposit) {
         String customer = register(user, String.valueOf(1_000_000 + user.hashCode() % 1000), 201);
-        return post(user, "/api/v1/customers/" + customer + "/accounts", "abrir-" + user,
+        return post("operador", "/api/v1/customers/" + customer + "/accounts", "abrir-" + user,
                 Map.of("type", "SAVINGS", "initialDeposit", deposit, "currency", "COP"), 201);
     }
 
     private String register(String user, String document, int status) {
-        return post(user, "/api/v1/customers", "sin-uso-aqui", Map.of("identitySubject", user, "fullName", "Persona Ficticia",
+        return post("operador", "/api/v1/customers", "sin-uso-aqui", Map.of(
+                "identitySubject", SUBJECTS.getOrDefault(user, user), "fullName", "Persona Ficticia",
                 "email", "ficticia@example.com", "document", Map.of("type", "CC", "number", document)), status);
     }
 
@@ -94,11 +142,38 @@ class BankApiIntegrationTest {
 
     /** Devuelve el identificador creado, o {@code null} si se esperaba un error. */
     private String post(String user, String path, String key, Map<String, ?> body, int status) {
-        Map<?, ?> response = client.post().uri(path).header("X-Local-User", user).header("Idempotency-Key", key)
+        Map<?, ?> response = client.post().uri(path)
+                .headers(headers -> headers.setBearerAuth(tokenOf(user))).header("Idempotency-Key", key)
                 .contentType(MediaType.APPLICATION_JSON).bodyValue(body).exchange()
                 .expectStatus().isEqualTo(status)
                 .expectBody(Map.class).returnResult().getResponseBody();
         return (String) response.get("id");
+    }
+
+    private Map<?, ?> problemOf(String token, String source) {
+        return client.post().uri("/api/v1/transfers").headers(headers -> headers.setBearerAuth(token))
+                .header("Idempotency-Key", "ajena-0001").contentType(MediaType.APPLICATION_JSON)
+                .bodyValue(Map.of("sourceAccountId", source, "destinationAccountId", UUID.randomUUID().toString(),
+                        "amount", "1.00", "currency", "COP"))
+                .exchange().expectStatus().isNotFound()
+                .expectBody(Map.class).returnResult().getResponseBody();
+    }
+
+    private static String issuer() {
+        return "http://" + KEYCLOAK.getHost() + ":" + KEYCLOAK.getMappedPort(8080) + "/realms/corebank";
+    }
+
+    private static String tokenOf(String user) {
+        return TOKENS.computeIfAbsent(user, name -> tokenFrom("corebank-terminal", name));
+    }
+
+    private static String tokenFrom(String application, String user) {
+        return (String) WebTestClient.bindToServer().baseUrl(issuer())
+                .responseTimeout(Duration.ofSeconds(30)).build()
+                .post().uri("/protocol/openid-connect/token").contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                .bodyValue("grant_type=password&password=solo-pruebas&client_id=" + application + "&username=" + user)
+                .exchange().expectStatus().isOk()
+                .expectBody(Map.class).returnResult().getResponseBody().get("access_token");
     }
 
     private static String balanceOf(String account) {
