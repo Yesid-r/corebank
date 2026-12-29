@@ -1,0 +1,11 @@
+package co.com.corebank360.model.shared;
+
+public enum ErrorCode {
+    INVALID_TRANSFER,
+    CUSTOMER_NOT_OPERATIONAL,
+    SOURCE_ACCOUNT_NOT_FOUND,
+    DESTINATION_NOT_FOUND,
+    IDEMPOTENCY_KEY_REUSED,
+    OPERATION_IN_PROGRESS,
+    ACCOUNT_BUSY
+}
