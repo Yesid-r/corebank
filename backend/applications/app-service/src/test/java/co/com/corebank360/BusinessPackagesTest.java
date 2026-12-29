@@ -15,7 +15,7 @@ class BusinessPackagesTest {
     private static final String[] BASE = {"java..", "reactor..", "org.reactivestreams.."};
     private static final JavaClasses DOMAIN = new ClassFileImporter()
             .withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)
-            .importPackages(ROOT + "model");
+            .importPackages(ROOT + "model", ROOT + "usecase");
 
     @ParameterizedTest
     @ValueSource(strings = {"customer", "account", "transfer", "ledger", "idempotency", "event"})
@@ -30,6 +30,13 @@ class BusinessPackagesTest {
     void sharedKnowsNoBusinessPackage() {
         classes().that().resideInAPackage(ROOT + "model.shared..")
                 .should().onlyDependOnClassesThat().resideInAnyPackage(with(ROOT + "model.shared.."))
+                .check(DOMAIN);
+    }
+
+    @Test
+    void useCasesOnlyKnowTheModel() {
+        classes().that().resideInAPackage(ROOT + "usecase..")
+                .should().onlyDependOnClassesThat().resideInAnyPackage(with(ROOT + "usecase..", ROOT + "model.."))
                 .check(DOMAIN);
     }
 
