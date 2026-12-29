@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import co.com.corebank360.model.shared.AccountId;
 import co.com.corebank360.model.shared.Money;
 import co.com.corebank360.r2dbc.TestBank.Holder;
@@ -79,7 +80,7 @@ class DatabaseRulesTest {
         Holder ana = openAccount("100");
         Holder luis = openAccount("100");
         var accounts = new R2dbcAccountRepository(BANK.database);
-        var unitOfWork = new ReactiveUnitOfWork(BANK.transaction);
+        var unitOfWork = new ReactiveUnitOfWork(BANK.transaction, new SimpleMeterRegistry());
         var attempts = new AtomicInteger();
 
         Mono.when(creditSlowly(unitOfWork, accounts, attempts, ana.account(), luis.account()),

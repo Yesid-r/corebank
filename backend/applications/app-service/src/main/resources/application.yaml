@@ -5,6 +5,9 @@ server:
 spring:
   application:
     name: "corebank360"
+  reactor:
+    # Lleva la traza de un hilo a otro. Sin esto, los logs la pierden en cuanto responde PostgreSQL.
+    context-propagation: auto
   security:
     oauth2:
       resourceserver:
@@ -36,5 +39,34 @@ management:
     health:
       probes:
         enabled: true
+  observations:
+    enable:
+      spring.security: false # Cinco tramos por solicitud que no ayudan a diagnosticar.
+  # Sin el perfil telemetry nadie recibe los datos; la traza sigue apareciendo en los logs.
+  otlp:
+    metrics:
+      export:
+        enabled: false
 cors:
   allowed-origins: "${CORS_ORIGINS:http://localhost:4200}"
+---
+# Envía trazas y métricas al Grafana local: docker compose --profile telemetry up -d
+spring:
+  config:
+    activate:
+      on-profile: telemetry
+management:
+  tracing:
+    sampling:
+      probability: 1.0 # Todas las solicitudes. En producción se guarda una parte.
+  opentelemetry:
+    tracing:
+      export:
+        otlp:
+          endpoint: "${TELEMETRY_URL:http://localhost:4318}/v1/traces"
+  otlp:
+    metrics:
+      export:
+        enabled: true
+        url: "${TELEMETRY_URL:http://localhost:4318}/v1/metrics"
+        step: "10s"

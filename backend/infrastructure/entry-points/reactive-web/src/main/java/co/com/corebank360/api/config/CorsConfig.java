@@ -17,7 +17,7 @@ public class CorsConfig {
     // Antes de exigir identidad: el navegador pregunta primero con OPTIONS, sin token.
     // Sin cookies ni comodines: la identidad viaja en Authorization.
     @Bean
-    @Order(Ordered.HIGHEST_PRECEDENCE + 1)
+    @Order(Ordered.HIGHEST_PRECEDENCE + 2)
     CorsWebFilter corsWebFilter(@Value("${cors.allowed-origins}") List<String> origins) {
         CorsConfiguration config = new CorsConfiguration();
         config.setAllowedOrigins(origins);

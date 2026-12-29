@@ -1,5 +1,7 @@
 package co.com.corebank360.api.error;
 
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.tracing.Tracer;
 import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -27,9 +29,13 @@ class ProblemHandler implements WebExceptionHandler {
     private static final String RETRY_AFTER_SECONDS = "1";
 
     private final ServerResponse.Context context;
+    private final MeterRegistry metrics;
+    private final Tracer tracer;
 
-    ProblemHandler(ServerCodecConfigurer codecs) {
+    ProblemHandler(ServerCodecConfigurer codecs, MeterRegistry metrics, Tracer tracer) {
         this.context = new ResponseContext(codecs.getWriters());
+        this.metrics = metrics;
+        this.tracer = tracer;
     }
 
     @Override
@@ -38,6 +44,12 @@ class ProblemHandler implements WebExceptionHandler {
             return Mono.error(error);
         }
         ProblemDetail problem = Problems.of(error);
+        // Solo el código: un identificador como etiqueta crearía una serie nueva por cada cliente.
+        metrics.counter("corebank.api.errors", "code", String.valueOf(problem.getProperties().get("code"))).increment();
+        var trace = tracer.currentTraceContext().context();
+        if (trace != null) {
+            problem.setProperty("traceId", trace.traceId());
+        }
         if (problem.getStatus() == HttpStatus.INTERNAL_SERVER_ERROR.value()
                 || error instanceof AuthenticationServiceException) {
             LOG.error("Error inesperado en {} {}", exchange.getRequest().getMethod(),

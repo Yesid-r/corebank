@@ -2,6 +2,8 @@ package co.com.corebank360;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Duration;
 import java.util.List;
@@ -12,6 +14,7 @@ import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.boot.micrometer.tracing.test.autoconfigure.AutoConfigureTracing;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
@@ -30,6 +33,7 @@ import org.testcontainers.utility.MountableFile;
 
 /** La aplicación completa: HTTP, PostgreSQL y Keycloak reales, con el realm y las migraciones del repositorio. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@AutoConfigureTracing
 @ExtendWith(OutputCaptureExtension.class)
 class BankApiIntegrationTest {
     private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:18-alpine");
@@ -121,6 +125,22 @@ class BankApiIntegrationTest {
         assertFalse(output.getAll().contains("eyJ"));
     }
 
+    /** La solicitud entra por un hilo HTTP y termina en uno de PostgreSQL (tcp). El resumen conserva la traza. */
+    @Test
+    void theTraceFollowsTheRequestAcrossThreads(CapturedOutput output) {
+        String trace = "4bf92f3577b34da6a3ce929d0e0e4736";
+        Map<?, ?> problem = client.get().uri("/api/v1/accounts/" + UUID.randomUUID() + "/balance")
+                .header("traceparent", "00-" + trace + "-00f067aa0ba902b7-01")
+                .headers(headers -> headers.setBearerAuth(tokenOf("luis"))).exchange()
+                .expectStatus().isNotFound().expectBody(Map.class).returnResult().getResponseBody();
+
+        List<String> lines = output.getAll().lines().filter(line -> line.contains(trace)).toList();
+        assertEquals(trace, problem.get("traceId"));
+        assertTrue(lines.stream().anyMatch(line ->
+                line.contains("GET /api/v1/accounts/{accountId}/balance 404 NOT_FOUND")), lines::toString);
+        assertTrue(threadOf(lines.getFirst()).contains("tcp-"), lines::toString);
+    }
+
     @Test
     void theContractAndTheHealthCheckAreReachable() {
         client.get().uri("/openapi.yaml").exchange().expectStatus().isOk();
@@ -155,12 +175,18 @@ class BankApiIntegrationTest {
     }
 
     private Map<?, ?> problemOf(String token, String source) {
-        return client.post().uri("/api/v1/transfers").headers(headers -> headers.setBearerAuth(token))
+        Map<?, ?> problem = client.post().uri("/api/v1/transfers").headers(headers -> headers.setBearerAuth(token))
                 .header("Idempotency-Key", "ajena-0001").contentType(MediaType.APPLICATION_JSON)
                 .bodyValue(Map.of("sourceAccountId", source, "destinationAccountId", UUID.randomUUID().toString(),
                         "amount", "1.00", "currency", "COP"))
                 .exchange().expectStatus().isNotFound()
                 .expectBody(Map.class).returnResult().getResponseBody();
+        assertNotNull(problem.remove("traceId")); // Es distinta en cada solicitud y no dice nada de la cuenta.
+        return problem;
+    }
+
+    private static String threadOf(String logLine) {
+        return logLine.split("\\[")[2];
     }
 
     private static String issuer() {

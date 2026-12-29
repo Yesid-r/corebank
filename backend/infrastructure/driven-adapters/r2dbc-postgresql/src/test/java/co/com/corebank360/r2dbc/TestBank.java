@@ -1,5 +1,6 @@
 package co.com.corebank360.r2dbc;
 
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import co.com.corebank360.r2dbc.config.PostgreSQLConnectionPool;
 import co.com.corebank360.r2dbc.config.PostgresqlConnectionProperties;
 import co.com.corebank360.usecase.transfer.ExecuteTransferUseCase;
@@ -66,7 +67,7 @@ final class TestBank {
     }
 
     ExecuteTransferUseCase executeTransfer(Repositories r) {
-        return new ExecuteTransferUseCase(new ReactiveUnitOfWork(transaction), new R2dbcCustomerRepository(database),
+        return new ExecuteTransferUseCase(new ReactiveUnitOfWork(transaction, new SimpleMeterRegistry()), new R2dbcCustomerRepository(database),
                 r.accounts(), r.idempotency(), r.transfers(), r.ledger(), r.outbox(), Clock.systemUTC());
     }
 

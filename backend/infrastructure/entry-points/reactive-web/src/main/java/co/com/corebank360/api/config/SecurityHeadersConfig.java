@@ -9,9 +9,9 @@ import org.springframework.web.server.WebFilter;
 import org.springframework.web.server.WebFilterChain;
 import reactor.core.publisher.Mono;
 
-/** Va primero: también las respuestas de error deben llevar estas cabeceras. */
+/** Va antes que CORS y la seguridad: también las respuestas de error deben llevar estas cabeceras. */
 @Component
-@Order(Ordered.HIGHEST_PRECEDENCE)
+@Order(Ordered.HIGHEST_PRECEDENCE + 1)
 public class SecurityHeadersConfig implements WebFilter {
 
     @Override

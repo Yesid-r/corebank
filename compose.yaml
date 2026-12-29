@@ -51,5 +51,12 @@ services:
     ports: ["127.0.0.1:8081:8080"]
     volumes: ["./identity:/opt/keycloak/data/import:ro"]
 
+  # Opcional y pesado (unos 4 GB): docker compose --profile telemetry up -d
+  # Grafana en http://localhost:3000, con trazas y métricas de la API.
+  telemetry:
+    image: grafana/otel-lgtm:0.44.0
+    profiles: ["telemetry"]
+    ports: ["127.0.0.1:3000:3000", "127.0.0.1:4318:4318"]
+
 volumes:
   postgres-data:

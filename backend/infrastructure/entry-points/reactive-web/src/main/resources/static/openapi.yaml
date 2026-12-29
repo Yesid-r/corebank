@@ -280,3 +280,4 @@ components:
             - INSUFFICIENT_FUNDS
             - ACCOUNT_NOT_OPERATIONAL
         transferId: {type: string, format: uuid, description: Solo si la transferencia quedó rechazada}
+        traceId: {type: string, description: Identifica la solicitud en los registros del banco. Sirve para pedir ayuda.}
