@@ -2,10 +2,16 @@ package co.com.corebank360.r2dbc;
 
 import co.com.corebank360.r2dbc.config.PostgreSQLConnectionPool;
 import co.com.corebank360.r2dbc.config.PostgresqlConnectionProperties;
+import co.com.corebank360.usecase.transfer.ExecuteTransferUseCase;
+import co.com.corebank360.usecase.transfer.TransferCommand;
+import co.com.corebank360.model.idempotency.IdempotencyKey;
 import co.com.corebank360.model.shared.AccountId;
+import co.com.corebank360.model.shared.Money;
 import co.com.corebank360.model.shared.UuidV7;
+import co.com.corebank360.model.transfer.TransferOrder;
 import io.r2dbc.pool.ConnectionPool;
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.Duration;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicLong;
@@ -49,6 +55,21 @@ final class TestBank {
         transaction = TransactionalOperator.create(new R2dbcTransactionManager(pool));
     }
 
+    Repositories repositories() {
+        return new Repositories(new R2dbcAccountRepository(database), new R2dbcIdempotencyRepository(database),
+                new R2dbcTransferRepository(database), new R2dbcLedgerRepository(database),
+                new R2dbcOutboxRepository(database));
+    }
+
+    ExecuteTransferUseCase executeTransfer() {
+        return executeTransfer(repositories());
+    }
+
+    ExecuteTransferUseCase executeTransfer(Repositories r) {
+        return new ExecuteTransferUseCase(new ReactiveUnitOfWork(transaction), new R2dbcCustomerRepository(database),
+                r.accounts(), r.idempotency(), r.transfers(), r.ledger(), r.outbox(), Clock.systemUTC());
+    }
+
     /** Abre una cuenta ficticia. El dinero inicial entra con un asiento, como exige RN-11. */
     static Holder openAccount(String balance) {
         long number = SEQUENCE.incrementAndGet();
@@ -81,6 +102,26 @@ final class TestBank {
                 holder.account().value());
     }
 
+    static BigDecimal ledgerBalanceOf(Holder holder) {
+        return owner.queryForObject("""
+                SELECT coalesce(sum(CASE l.side WHEN 'CREDIT' THEN l.amount ELSE -l.amount END), 0)
+                FROM ledger_entry l JOIN ledger_account a USING (ledger_account_id) WHERE a.account_id = ?
+                """, BigDecimal.class, holder.account().value());
+    }
+
+    static int count(String sql, Object... args) {
+        return owner.queryForObject("SELECT count(*) FROM " + sql, Integer.class, args);
+    }
+
     record Holder(String subject, AccountId account) {
+        TransferCommand sends(String amount, Holder to, String key) {
+            return new TransferCommand(subject, new IdempotencyKey(key),
+                    new TransferOrder(account, to.account, Money.cop(amount)));
+        }
+    }
+
+    record Repositories(R2dbcAccountRepository accounts, R2dbcIdempotencyRepository idempotency,
+                        R2dbcTransferRepository transfers, R2dbcLedgerRepository ledger,
+                        R2dbcOutboxRepository outbox) {
     }
 }
