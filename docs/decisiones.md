@@ -131,3 +131,43 @@ Cada una responde tres cosas: qué se hizo, por qué, y qué pasaría con la opc
 **Por qué:** bloquear al cliente pondría en fila todas las operaciones de todas sus cuentas. El costo es pequeño: una transferencia que ya empezó puede terminar aunque bloqueen al cliente en ese instante. Para detener el dinero de inmediato se bloquea la cuenta.
 
 **La opción obvia:** bloquearlo todo por seguridad. El sistema se vuelve lento sin evitar pérdidas.
+
+## 17. Una migración publicada no se edita
+
+**Qué:** el cambio en `idempotency_record` está en `V3`, aunque era más corto corregir `V1`.
+
+**Por qué:** la versión 0.1.0 ya se publicó. Quien la instaló tiene `V1` aplicada, y Flyway se detiene si el archivo cambia. Agregar una migración lleva a todos al mismo punto.
+
+**La opción obvia:** editar `V1`. Funciona en una base de datos nueva y falla en todas las que ya existen.
+
+## 18. Abrir una cuenta también es idempotente
+
+**Qué:** la apertura usa una clave, igual que la transferencia.
+
+**Por qué:** una cuenta puede nacer con dinero. Si la respuesta se pierde y el operador repite, sin clave habría dos cuentas y el doble de fondos.
+
+**La opción obvia:** proteger solo las transferencias, porque "ahí es donde se mueve el dinero".
+
+## 19. Guardar y atender el error, en vez de consultar antes
+
+**Qué:** el registro no pregunta si el cliente existe. Lo guarda, y una restricción única de PostgreSQL rechaza el duplicado.
+
+**Por qué:** entre la consulta y el guardado cabe otra solicitud. Una prueba registra a la misma persona 10 veces a la vez: una se guarda y nueve reciben `CUSTOMER_ALREADY_EXISTS`.
+
+**La opción obvia:** `if (existe) error; else guardar`. Pasa todas las pruebas que hacen una solicitud a la vez.
+
+## 20. Números de cuenta al azar
+
+**Qué:** cada cuenta recibe doce dígitos aleatorios. Si el número ya existe, se genera otro y se repite la transacción.
+
+**Por qué:** es la misma razón del ADR-006: un consecutivo revela cuántas cuentas hay y permite adivinar la siguiente. No lleva dígito de verificación porque nadie lo escribe a mano todavía: las transferencias usan el identificador.
+
+**La opción obvia:** `MAX(numero) + 1`. Además de predecible, dos aperturas simultáneas obtienen el mismo número.
+
+## 21. Los datos personales no llegan a los logs
+
+**Qué:** al imprimir un cliente, un documento o una cuenta, el texto oculta los datos. El error de cliente duplicado tampoco conserva el mensaje original de PostgreSQL, que incluye el número de documento.
+
+**Por qué:** los logs los lee mucha más gente que la base de datos, y se copian a otros sistemas.
+
+**La opción obvia:** confiar en que nadie escriba `log.info(cliente)`. Un `record` de Java imprime todos sus campos de forma automática.

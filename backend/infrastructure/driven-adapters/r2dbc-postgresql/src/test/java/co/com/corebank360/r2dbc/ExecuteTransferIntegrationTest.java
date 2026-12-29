@@ -17,6 +17,7 @@ import co.com.corebank360.r2dbc.TestBank.Holder;
 import co.com.corebank360.r2dbc.TestBank.Repositories;
 import co.com.corebank360.model.shared.BusinessException;
 import co.com.corebank360.model.shared.ErrorCode;
+import co.com.corebank360.model.shared.TransferId;
 import co.com.corebank360.model.transfer.RejectionReason;
 import co.com.corebank360.model.transfer.Transfer;
 import co.com.corebank360.usecase.transfer.ExecuteTransferUseCase;
@@ -280,7 +281,7 @@ class ExecuteTransferIntegrationTest {
             case SAVE_TRANSFER -> doAnswer(failure).when(r.transfers()).save(any());
             case APPEND_ENTRY -> doAnswer(failure).when(r.ledger()).append(any());
             case SAVE_EVENT -> doAnswer(failure).when(r.outbox()).save(any());
-            case COMPLETE_KEY -> doAnswer(failure).when(r.idempotency()).complete(any(), any(), any());
+            case COMPLETE_KEY -> doAnswer(failure).when(r.idempotency()).complete(any(), any(), any(TransferId.class));
         }
         return r;
     }

@@ -29,6 +29,13 @@ public record JournalEntry(UUID id, JournalEntryType type, Optional<TransferId> 
                 List.of(LedgerLine.debit(source, amount), LedgerLine.credit(destination, amount)));
     }
 
+    /** El dinero inicial de una cuenta sale de Fondeo: ningún saldo nace fuera del ledger (RN-11). */
+    public static JournalEntry opening(AccountId account, Money amount) {
+        return new JournalEntry(UuidV7.next(), JournalEntryType.OPENING, Optional.empty(),
+                List.of(new LedgerLine(new LedgerAccountRef.Funding(), EntrySide.DEBIT, amount),
+                        LedgerLine.credit(account, amount)));
+    }
+
     private static Money total(List<LedgerLine> lines, EntrySide side) {
         return lines.stream()
                 .filter(line -> line.side() == side)
