@@ -1,0 +1,5 @@
+.env
+*.docx
+# Copias temporales de draw.io y Office
+.$*
+~$*
