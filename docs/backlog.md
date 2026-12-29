@@ -25,8 +25,8 @@ Una historia está hecha cuando sus criterios tienen una prueba automática, las
 | CB-005 | Registrar clientes y abrir cuentas | P1 | 004 | 1 | hecho |
 | CB-006 | API REST de clientes, cuentas y transferencias | P1 | 005 | 4 | hecho |
 | CB-007 | Seguridad con Keycloak | P1 | 006 | 9 | hecho |
-| CB-008 | Consultar saldo y movimientos | P1 | 006 | | siguiente |
-| CB-009 | Trazas, métricas y llamadas bloqueantes en la API | P1 | 006 | 7 | pendiente |
+| CB-008 | Consultar saldo y movimientos | P1 | 006 | | hecho |
+| CB-009 | Trazas, métricas y llamadas bloqueantes en la API | P1 | 006 | 7 | siguiente |
 | CB-010 | Publicar eventos desde Outbox | P1 | 004 | 8 | pendiente |
 | CB-011 | Consumir eventos sin repetir efectos, con DLQ | P1 | 010 | 8 | pendiente |
 | CB-012 | Saldo histórico y reversos | P1 | 008 | 10 | pendiente |
