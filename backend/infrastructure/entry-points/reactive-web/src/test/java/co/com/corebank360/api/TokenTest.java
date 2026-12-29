@@ -10,8 +10,10 @@ import co.com.corebank360.model.shared.AccountId;
 import co.com.corebank360.model.shared.Money;
 import co.com.corebank360.model.transfer.Transfer;
 import co.com.corebank360.model.transfer.TransferOrder;
+import co.com.corebank360.usecase.account.GetBalanceUseCase;
 import co.com.corebank360.usecase.account.OpenAccountUseCase;
 import co.com.corebank360.usecase.customer.RegisterCustomerUseCase;
+import co.com.corebank360.usecase.ledger.ListMovementsUseCase;
 import co.com.corebank360.usecase.transfer.ExecuteTransferUseCase;
 import com.nimbusds.jose.JOSEException;
 import com.nimbusds.jose.JWSAlgorithm;
@@ -73,6 +75,10 @@ class TokenTest {
     private OpenAccountUseCase openAccount;
     @MockitoBean
     private RegisterCustomerUseCase registerCustomer;
+    @MockitoBean
+    private GetBalanceUseCase getBalance;
+    @MockitoBean
+    private ListMovementsUseCase listMovements;
 
     @DynamicPropertySource
     static void useTheLocalKeys(DynamicPropertyRegistry properties) {

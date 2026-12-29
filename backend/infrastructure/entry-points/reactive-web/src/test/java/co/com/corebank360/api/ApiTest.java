@@ -9,17 +9,26 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.reactive.server.SecurityMockServerConfigurers.mockJwt;
 
+import co.com.corebank360.model.ledger.EntrySide;
+import co.com.corebank360.model.ledger.JournalEntryType;
+import co.com.corebank360.model.ledger.Movement;
+import co.com.corebank360.model.ledger.MovementPage;
 import co.com.corebank360.model.shared.AccountId;
 import co.com.corebank360.model.shared.BusinessException;
 import co.com.corebank360.model.shared.ErrorCode;
 import co.com.corebank360.model.shared.Money;
+import co.com.corebank360.model.shared.UuidV7;
 import co.com.corebank360.model.transfer.RejectionReason;
 import co.com.corebank360.model.transfer.Transfer;
 import co.com.corebank360.model.transfer.TransferOrder;
+import co.com.corebank360.usecase.account.GetBalanceUseCase;
 import co.com.corebank360.usecase.account.OpenAccountUseCase;
 import co.com.corebank360.usecase.customer.RegisterCustomerUseCase;
+import co.com.corebank360.usecase.ledger.ListMovementsUseCase;
 import co.com.corebank360.usecase.transfer.ExecuteTransferUseCase;
 import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -57,6 +66,10 @@ class ApiTest {
     private OpenAccountUseCase openAccount;
     @MockitoBean
     private RegisterCustomerUseCase registerCustomer;
+    @MockitoBean
+    private GetBalanceUseCase getBalance;
+    @MockitoBean
+    private ListMovementsUseCase listMovements;
 
     @Test
     void aCompletedTransferIsCreatedInTheNameOfTheCaller() {
@@ -85,7 +98,8 @@ class ApiTest {
 
     // La tabla de docs/business-rules.md, escrita otra vez para que un cambio accidental falle.
     @ParameterizedTest
-    @CsvSource({"INVALID_TRANSFER,400", "INVALID_CUSTOMER,400", "INVALID_ACCOUNT,400", "CUSTOMER_NOT_OPERATIONAL,403",
+    @CsvSource({"INVALID_TRANSFER,400", "INVALID_CUSTOMER,400", "INVALID_ACCOUNT,400", "INVALID_QUERY,400",
+            "ACCOUNT_NOT_FOUND,404", "CUSTOMER_NOT_OPERATIONAL,403",
             "CUSTOMER_NOT_FOUND,404", "SOURCE_ACCOUNT_NOT_FOUND,404", "CUSTOMER_ALREADY_EXISTS,409",
             "OPERATION_IN_PROGRESS,409", "DESTINATION_NOT_FOUND,422", "IDEMPOTENCY_KEY_REUSED,422", "ACCOUNT_BUSY,503"})
     void eachBusinessErrorHasItsStatus(ErrorCode code, int status) {
@@ -161,11 +175,34 @@ class ApiTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"customer,/api/v1/customers", "operator,/api/v1/transfers", "operator,/api/v1/ruta-sin-regla"})
+    @CsvSource({"customer,/api/v1/customers", "operator,/api/v1/transfers", "operator,/api/v1/accounts/x/balance",
+            "operator,/api/v1/ruta-sin-regla"})
     void eachRoleOnlyDoesItsWork(String role, String path) {
         as(role).post().uri(path).contentType(MediaType.APPLICATION_JSON).bodyValue("{}").exchange()
                 .expectStatus().isForbidden().expectBody().jsonPath("$.code").isEqualTo("FORBIDDEN");
         verifyNoInteractions(executeTransfer, registerCustomer, openAccount);
+    }
+
+    @Test
+    void movementsArriveInPages() {
+        var movement = new Movement(UuidV7.next(), JournalEntryType.OPENING, EntrySide.CREDIT, Money.cop("5"),
+                Optional.empty(), NOW, NOW);
+        var cursor = UuidV7.next();
+        when(listMovements.list("ana", SOURCE, Optional.of(cursor), 1))
+                .thenReturn(Mono.just(new MovementPage(List.of(movement), Optional.empty())));
+
+        as("customer").get().uri("/api/v1/accounts/{id}/movements?limit=1&cursor={cursor}", SOURCE.value(), cursor)
+                .exchange().expectStatus().isOk().expectBody()
+                .jsonPath("$.movements[0].direction").isEqualTo("IN")
+                .jsonPath("$.movements[0].amount").isEqualTo("5.00")
+                .jsonPath("$.nextCursor").isEqualTo(null);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"cursor=no-es-uuid", "limit=muchos"})
+    void rejectsAnUnreadableQuery(String query) {
+        as("customer").get().uri("/api/v1/accounts/" + SOURCE.value() + "/movements?" + query).exchange()
+                .expectStatus().isBadRequest().expectBody().jsonPath("$.code").isEqualTo("INVALID_REQUEST");
     }
 
     @Test

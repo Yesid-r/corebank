@@ -1,14 +1,25 @@
 package co.com.corebank360.r2dbc;
 
+import co.com.corebank360.model.ledger.EntrySide;
 import co.com.corebank360.model.ledger.JournalEntry;
+import co.com.corebank360.model.ledger.JournalEntryType;
 import co.com.corebank360.model.ledger.LedgerAccountRef;
 import co.com.corebank360.model.ledger.LedgerLine;
+import co.com.corebank360.model.ledger.Movement;
 import co.com.corebank360.model.ledger.gateways.LedgerRepository;
 import co.com.corebank360.model.shared.AccountId;
+import co.com.corebank360.model.shared.BusinessException;
+import co.com.corebank360.model.shared.ErrorCode;
+import co.com.corebank360.model.shared.Money;
+import co.com.corebank360.model.shared.TransferId;
 import co.com.corebank360.model.shared.UuidV7;
 import io.r2dbc.spi.Parameter;
 import io.r2dbc.spi.Parameters;
+import io.r2dbc.spi.Readable;
+import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.Currency;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.r2dbc.core.DatabaseClient;
 import org.springframework.stereotype.Repository;
@@ -41,6 +52,54 @@ public class R2dbcLedgerRepository implements LedgerRepository {
         return insertEntry(entry)
                 .thenMany(Flux.fromIterable(entry.lines()).concatMap(line -> insertLine(entry.id(), line)))
                 .then();
+    }
+
+    /**
+     * Pagina por el identificador de la línea, no por la fecha. En una misma cuenta ese orden es el de confirmación:
+     * quien escribe tiene la cuenta bloqueada (ADR-002), así que nunca aparece después una línea con un número menor.
+     */
+    @Override
+    public Flux<Movement> movements(AccountId account, Optional<UUID> after, int limit) {
+        return after.map(movement -> lineOf(account, movement)).orElseGet(() -> Mono.just(Long.MAX_VALUE))
+                .flatMapMany(position -> database.sql("""
+                                SELECT j.journal_entry_id, j.type, l.side, l.amount, a.currency, j.transfer_id,
+                                       j.effective_at, j.recorded_at
+                                FROM ledger_account a
+                                JOIN ledger_entry l USING (ledger_account_id)
+                                JOIN journal_entry j USING (journal_entry_id)
+                                WHERE a.account_id = :account AND l.ledger_entry_id < :position
+                                ORDER BY l.ledger_entry_id DESC
+                                LIMIT :limit
+                                """)
+                        .bind("account", account.value())
+                        .bind("position", position)
+                        .bind("limit", limit)
+                        .map(R2dbcLedgerRepository::toMovement)
+                        .all());
+    }
+
+    private Mono<Long> lineOf(AccountId account, UUID movement) {
+        return database.sql("""
+                        SELECT l.ledger_entry_id
+                        FROM ledger_entry l
+                        JOIN ledger_account a USING (ledger_account_id)
+                        WHERE l.journal_entry_id = :movement AND a.account_id = :account
+                        """)
+                .bind("movement", movement)
+                .bind("account", account.value())
+                .map(row -> row.get("ledger_entry_id", Long.class))
+                .one()
+                .switchIfEmpty(Mono.error(() -> new BusinessException(ErrorCode.INVALID_QUERY,
+                        "El cursor no corresponde a esta cuenta")));
+    }
+
+    private static Movement toMovement(Readable row) {
+        return new Movement(row.get("journal_entry_id", UUID.class),
+                JournalEntryType.valueOf(row.get("type", String.class)),
+                EntrySide.valueOf(row.get("side", String.class)),
+                new Money(row.get("amount", BigDecimal.class), Currency.getInstance(row.get("currency", String.class))),
+                Optional.ofNullable(row.get("transfer_id", UUID.class)).map(TransferId::new),
+                row.get("effective_at", Instant.class), row.get("recorded_at", Instant.class));
     }
 
     private Mono<Void> insertEntry(JournalEntry entry) {
