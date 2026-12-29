@@ -100,7 +100,7 @@ K debe ser anterior a cualquier transacción que siga abierta. De lo contrario, 
 | Documento o identidad ya registrados | 409 `CUSTOMER_ALREADY_EXISTS` |
 | Misma clave con otra solicitud | 422 `IDEMPOTENCY_KEY_REUSED` |
 
-Los códigos HTTP se aplicarán con la API (CB-006).
+Sin identidad, toda la API responde 401 `UNAUTHENTICATED`. Una solicitud que no se entiende recibe 400 `INVALID_REQUEST`.
 
 ## Repetir después de un rechazo
 

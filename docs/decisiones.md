@@ -118,7 +118,7 @@ Cada una responde tres cosas: qué se hizo, por qué, y qué pasaría con la opc
 
 ## 15. Pruebas de mutación solo en el dominio
 
-**Qué:** Pitest cambia el código a propósito (por ejemplo, `>` por `>=`) y revisa si alguna prueba lo nota. Se usa en `model` y `usecase`, no en el adaptador de PostgreSQL.
+**Qué:** Pitest cambia el código a propósito (por ejemplo, `>` por `>=`) y revisa si alguna prueba lo nota. Se usa en `model` y `usecase`, no en la API ni en el adaptador de PostgreSQL.
 
 **Por qué:** la cobertura dice qué líneas se ejecutaron. La mutación dice si las pruebas se darían cuenta de un error. En el adaptador, cada cambio arrancaría su propio PostgreSQL y tardaría demasiado.
 
@@ -171,3 +171,47 @@ Cada una responde tres cosas: qué se hizo, por qué, y qué pasaría con la opc
 **Por qué:** los logs los lee mucha más gente que la base de datos, y se copian a otros sistemas.
 
 **La opción obvia:** confiar en que nadie escriba `log.info(cliente)`. Un `record` de Java imprime todos sus campos de forma automática.
+
+## 22. El contrato de la API se escribe a mano y una prueba lo vigila
+
+**Qué:** el contrato es `openapi.yaml`, un archivo que la API publica en `/openapi.yaml`. Una prueba lo descarga y lo compara con el código: rutas, campos y códigos de error.
+
+**Por qué:** quien consume la API lee el contrato, no el código. Escribirlo obliga a pensar en esa persona, y un cambio se ve claro al revisarlo.
+
+**La opción obvia:** generar el contrato con anotaciones. Siempre coincide con el código, y por eso también publica los errores: si alguien renombra un campo, el contrato cambia sin que nadie lo note.
+
+**Su límite:** la prueba compara nombres, no los tipos ni los formatos de cada campo.
+
+## 23. Los errores salen por un solo lugar
+
+**Qué:** `ProblemHandler` convierte cualquier error en Problem Details (RFC 9457), venga de un controlador, de un filtro o de una ruta que no existe. Cada respuesta trae un `code` estable.
+
+**Por qué:** un programa decide con `code`; el texto es para personas y puede cambiar. Un error que no esperábamos responde "Ocurrió un error inesperado" y su detalle queda solo en el log.
+
+**Un detalle útil:** el `switch` que asigna el estado HTTP no tiene rama por defecto. Si alguien agrega un código de error y olvida su estado, el proyecto no compila.
+
+**La opción obvia:** un `try/catch` en cada controlador, o devolver el mensaje de la excepción. Ese mensaje puede contener nombres de tablas o servidores.
+
+## 24. El dinero viaja como texto
+
+**Qué:** el JSON lleva `"amount": "150000.00"`, con comillas.
+
+**Por qué:** JavaScript guarda los números en binario. `0.1 + 0.2` da `0.30000000000000004`, y un número de más de 15 cifras puede cambiar al leerlo. Como texto, llega igual que salió.
+
+**La opción obvia:** `"amount": 150000.00`. Funciona con los importes de las pruebas y falla con los grandes.
+
+## 25. La API está cerrada antes de tener seguridad
+
+**Qué:** toda la API exige una identidad. Mientras llega Keycloak (CB-007), solo el perfil `local` acepta una de prueba, en la cabecera `X-Local-User`. Sin ese perfil, la cabecera se ignora y la respuesta es 401. Además, la API solo escucha en este computador.
+
+**Por qué:** si olvidamos algo, el resultado es una API que no responde, no una API abierta. Los controladores no saben de dónde viene la identidad, así que CB-007 no los cambia.
+
+**La opción obvia:** dejarla abierta "por ahora". Ese ahora suele llegar a producción.
+
+## 26. El orden de los filtros importa
+
+**Qué:** primero las cabeceras de seguridad, luego CORS y al final la identidad.
+
+**Qué pasó:** en la primera versión, la respuesta 401 salía sin cabeceras de seguridad. Una prueba lo mostró. El mismo orden habría impedido usar la API desde Angular: el navegador pregunta primero con `OPTIONS`, sin token, y habría recibido un 401.
+
+**La opción obvia:** no declarar el orden y confiar en el que use Spring.
