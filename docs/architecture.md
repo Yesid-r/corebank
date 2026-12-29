@@ -108,6 +108,7 @@ La garantía es **al menos una vez**. El publicador puede caerse entre publicar 
 | Datos | PostgreSQL 18; Flyway en un contenedor aparte |
 | Mensajería | RabbitMQ con Reactive Commons, la librería que integra el scaffold |
 | Identidad | Spring Security y Keycloak |
+| Observabilidad | OpenTelemetry; Grafana en local |
 | Pruebas | JUnit, StepVerifier, BlockHound, Testcontainers, ArchUnit, k6 |
 | Interfaz | Angular mínimo |
 

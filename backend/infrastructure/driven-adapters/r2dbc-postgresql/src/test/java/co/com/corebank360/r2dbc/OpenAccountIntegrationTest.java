@@ -11,6 +11,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.spy;
 
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import co.com.corebank360.r2dbc.TestBank.Holder;
 import co.com.corebank360.model.account.Account;
 import co.com.corebank360.model.account.AccountNumber;
@@ -52,7 +53,7 @@ class OpenAccountIntegrationTest {
     private final R2dbcAccountRepository accounts = spy(new R2dbcAccountRepository(BANK.database));
     private final R2dbcLedgerRepository ledger = spy(new R2dbcLedgerRepository(BANK.database));
     private final R2dbcIdempotencyRepository idempotency = spy(new R2dbcIdempotencyRepository(BANK.database));
-    private final OpenAccountUseCase useCase = new OpenAccountUseCase(new ReactiveUnitOfWork(BANK.transaction),
+    private final OpenAccountUseCase useCase = new OpenAccountUseCase(new ReactiveUnitOfWork(BANK.transaction, new SimpleMeterRegistry()),
             new R2dbcCustomerRepository(BANK.database), accounts, ledger, idempotency, Clock.systemUTC());
 
     @AfterAll

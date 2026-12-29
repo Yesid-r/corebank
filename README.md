@@ -64,6 +64,16 @@ curl -i http://localhost:8080/api/v1/customers \
 
 El contrato completo está en http://localhost:8080/openapi.yaml.
 
+## Ver trazas y métricas
+
+Es opcional y descarga unos 4 GB:
+
+```bash
+docker compose --profile telemetry up -d
+```
+
+Inicia la API con `SPRING_PROFILES_ACTIVE=telemetry` y abre http://localhost:3000. Cada respuesta de error trae un `traceId`: búscalo en Tempo, dentro de Explore, o en los logs de la API.
+
 ## Dónde está cada cosa
 
 | Carpeta | Contenido |
@@ -85,8 +95,8 @@ Git Flow: `main` tiene lo entregado, `develop` integra y cada historia usa `feat
 
 ```bash
 git switch develop
-git switch -c feature/CB-009-observabilidad
+git switch -c feature/CB-010-eventos
 # cambios, pruebas y commits
 git switch develop
-git merge --no-ff feature/CB-009-observabilidad
+git merge --no-ff feature/CB-010-eventos
 ```
