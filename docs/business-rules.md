@@ -63,7 +63,8 @@ K debe ser anterior a cualquier transacción que siga abierta. De lo contrario, 
 ### Idempotencia
 
 - La cabecera `Idempotency-Key` es obligatoria en `POST /transfers`, y su alcance es el cliente autenticado.
-- La huella es SHA-256 de origen, destino, importe normalizado a 2 decimales y moneda.
+- Abrir una cuenta sigue la misma regla, porque puede registrar dinero.
+- En una transferencia, la huella es SHA-256 de origen, destino, importe normalizado a 2 decimales y moneda.
 - No hay estado `IN_PROGRESS`. El motivo está en el [ADR-004](adr/ADR-004-idempotencia.md).
 - La retención publicada es de 30 días. En el laboratorio no se purga.
 
@@ -87,5 +88,20 @@ K debe ser anterior a cualquier transacción que siga abierta. De lo contrario, 
 | Misma clave con otra solicitud | 422 `IDEMPOTENCY_KEY_REUSED` | No |
 | La solicitud original sigue en curso | 409 | No |
 | Cuenta muy disputada, se agotó la espera | 503 con `Retry-After` | No |
+
+## Resultados al registrar clientes y abrir cuentas
+
+| Situación | HTTP |
+|---|---|
+| Cliente o cuenta creados, o repetición de una apertura | 201 |
+| Datos del cliente o de la cuenta inválidos | 400 `INVALID_CUSTOMER`, `INVALID_ACCOUNT` |
+| Cliente inexistente | 404 `CUSTOMER_NOT_FOUND` |
+| Cliente que no está `ACTIVE` | 403 `CUSTOMER_NOT_OPERATIONAL` |
+| Documento o identidad ya registrados | 409 `CUSTOMER_ALREADY_EXISTS` |
+| Misma clave con otra solicitud | 422 `IDEMPOTENCY_KEY_REUSED` |
+
+Los códigos HTTP se aplicarán con la API (CB-006).
+
+## Repetir después de un rechazo
 
 Un rechazo guardado también es idempotente. Si el cliente recibe fondos y quiere volver a intentarlo, usa una clave nueva.

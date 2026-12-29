@@ -4,7 +4,7 @@ Laboratorio de banca digital para practicar decisiones de nivel senior: dinero c
 
 ## Estado
 
-Funciona el núcleo: transferencias atómicas e idempotentes sobre PostgreSQL, comprobadas con pruebas. Todavía no hay API HTTP, así que la aplicación aún no recibe solicitudes. Lo que sigue está en el [backlog](docs/backlog.md).
+Funciona el núcleo sobre PostgreSQL, comprobado con pruebas: registro de clientes, apertura de cuentas y transferencias atómicas e idempotentes. Todavía no hay API HTTP, así que la aplicación aún no recibe solicitudes. Lo que sigue está en el [backlog](docs/backlog.md).
 
 ## Requisitos
 
@@ -54,8 +54,8 @@ Git Flow: `main` tiene lo entregado, `develop` integra y cada historia usa `feat
 
 ```bash
 git switch develop
-git switch -c feature/CB-005-clientes-y-cuentas
+git switch -c feature/CB-006-api
 # cambios, pruebas y commits
 git switch develop
-git merge --no-ff feature/CB-005-clientes-y-cuentas
+git merge --no-ff feature/CB-006-api
 ```
