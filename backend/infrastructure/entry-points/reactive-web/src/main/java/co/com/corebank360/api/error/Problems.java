@@ -9,6 +9,7 @@ import java.util.Locale;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
+import org.springframework.security.authentication.AuthenticationServiceException;
 import org.springframework.web.server.ResponseStatusException;
 
 /** Decide qué se le cuenta al cliente de cada error (RFC 9457). Lo que no está previsto no se cuenta. */
@@ -21,6 +22,8 @@ final class Problems {
             case BusinessException e -> problem(statusOf(e.code()), e.code().name(), e.getMessage());
             case TransferRejectedException e -> rejected(e.transfer());
             case InvalidRequestException e -> problem(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", e.getMessage());
+            case AuthenticationServiceException e -> problem(HttpStatus.SERVICE_UNAVAILABLE, "IDENTITY_UNAVAILABLE",
+                    "No se pudo comprobar la identidad");
             case ResponseStatusException e -> fromFramework(e.getStatusCode());
             default -> problem(HttpStatus.INTERNAL_SERVER_ERROR, "INTERNAL_ERROR", "Ocurrió un error inesperado");
         };
@@ -56,6 +59,7 @@ final class Problems {
             case BAD_REQUEST -> problem(status, "INVALID_REQUEST",
                     "Falta un dato obligatorio o alguno no tiene el formato esperado");
             case UNAUTHORIZED -> problem(status, "UNAUTHENTICATED", "Falta una identidad válida");
+            case FORBIDDEN -> problem(status, "FORBIDDEN", "Tu rol no permite esta operación");
             case NOT_FOUND -> problem(status, "NOT_FOUND", "La dirección no existe");
             default -> problem(status, status.is5xxServerError() ? "INTERNAL_ERROR" : status.name(),
                     "La solicitud no se puede atender");

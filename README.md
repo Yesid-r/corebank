@@ -4,12 +4,12 @@ Laboratorio de banca digital para practicar decisiones de nivel senior: dinero c
 
 ## Estado
 
-Funciona la API REST sobre PostgreSQL, comprobada con pruebas: registro de clientes, apertura de cuentas y transferencias atómicas e idempotentes. Todavía no hay seguridad real: la API solo acepta identidades de prueba en modo local. Lo que sigue está en el [backlog](docs/backlog.md).
+Funciona la API REST sobre PostgreSQL, comprobada con pruebas: registro de clientes, apertura de cuentas y transferencias atómicas e idempotentes. Keycloak emite los tokens y la API comprueba cada uno. Lo que sigue está en el [backlog](docs/backlog.md).
 
 ## Requisitos
 
 - Java 25
-- Docker en ejecución; las pruebas levantan un PostgreSQL
+- Docker en ejecución; las pruebas levantan PostgreSQL y Keycloak
 
 ## Probar
 
@@ -26,32 +26,40 @@ Para ver solo las pruebas que protegen el dinero:
 ./gradlew :r2dbc-postgresql:test
 ```
 
-## Base de datos local
+## Servicios locales
 
 ```bash
 cp .env.example .env    # cambia las contraseñas
 docker compose up -d
 ```
 
-Crea la base de datos, aplica las migraciones y crea el usuario limitado de la API. `docker compose down` la detiene y conserva los datos.
+Crea la base de datos, aplica las migraciones, crea el usuario limitado de la API e inicia Keycloak en http://localhost:8081. `docker compose down` la detiene y conserva los datos.
 
 ## Iniciar la API
 
-Con la base de datos local en marcha, usa la contraseña `DB_PASSWORD` que pusiste en `.env`:
+Con los servicios locales en marcha, usa las contraseñas que pusiste en `.env`:
 
 ```bash
 cd backend
-SPRING_PROFILES_ACTIVE=local DB_PASSWORD=tu-clave ./gradlew :app-service:bootRun
+DB_PASSWORD=tu-clave ./gradlew :app-service:bootRun
 ```
 
-En PowerShell: `$env:SPRING_PROFILES_ACTIVE="local"; $env:DB_PASSWORD="tu-clave"; .\gradlew :app-service:bootRun`.
+En PowerShell: `$env:DB_PASSWORD="tu-clave"; .\gradlew :app-service:bootRun`.
 
-Registrar un cliente. La cabecera `X-Local-User` dice quién llama, y solo sirve en modo local:
+Keycloak trae tres usuarios ficticios: `ana` y `luis` son clientes, y `operador` registra clientes y abre cuentas. Todos usan la contraseña `DEMO_USERS_PASSWORD`. Para pedir un token (necesita `jq`):
+
+```bash
+TOKEN=$(curl -s http://localhost:8081/realms/corebank/protocol/openid-connect/token \
+  -d grant_type=password -d client_id=corebank-terminal \
+  -d username=operador -d password=tu-clave-de-usuarios | jq -r .access_token)
+```
+
+Y para registrar a Ana. `identitySubject` es su identificador en Keycloak:
 
 ```bash
 curl -i http://localhost:8080/api/v1/customers \
-  -H 'X-Local-User: ana' -H 'Content-Type: application/json' \
-  -d '{"identitySubject":"ana","document":{"type":"CC","number":"1000001"},"fullName":"Ana Prueba","email":"ana@example.com"}'
+  -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"identitySubject":"0197f000-0000-7000-8000-000000000001","document":{"type":"CC","number":"1000001"},"fullName":"Ana Prueba","email":"ana@example.com"}'
 ```
 
 El contrato completo está en http://localhost:8080/openapi.yaml.
@@ -65,6 +73,7 @@ El contrato completo está en http://localhost:8080/openapi.yaml.
 | `backend/infrastructure/entry-points` | API REST y su contrato `openapi.yaml` |
 | `backend/infrastructure/driven-adapters` | Adaptadores de salida; aquí está el SQL |
 | `database/migrations` | Esquema y permisos |
+| `identity` | Realm de ejemplo de Keycloak |
 | `docs/adr` | Decisiones grandes |
 | `docs/decisiones.md` | Decisiones pequeñas, explicadas para un junior |
 | `docs/diagramas` | Vistas 4+1 para draw.io |
@@ -76,8 +85,8 @@ Git Flow: `main` tiene lo entregado, `develop` integra y cada historia usa `feat
 
 ```bash
 git switch develop
-git switch -c feature/CB-007-seguridad
+git switch -c feature/CB-008-consultas
 # cambios, pruebas y commits
 git switch develop
-git merge --no-ff feature/CB-007-seguridad
+git merge --no-ff feature/CB-008-consultas
 ```

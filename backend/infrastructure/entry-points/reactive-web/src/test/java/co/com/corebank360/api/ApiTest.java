@@ -7,6 +7,7 @@ import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.reactive.server.SecurityMockServerConfigurers.mockJwt;
 
 import co.com.corebank360.model.shared.AccountId;
 import co.com.corebank360.model.shared.BusinessException;
@@ -28,15 +29,15 @@ import org.springframework.boot.webflux.test.autoconfigure.WebFluxTest;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.MediaType;
-import org.springframework.test.context.ActiveProfiles;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.reactive.server.WebTestClient;
 import reactor.core.publisher.Mono;
 
-@WebFluxTest(properties = "cors.allowed-origins=http://localhost:4200")
+@WebFluxTest(properties = {"cors.allowed-origins=http://localhost:4200",
+        "spring.security.oauth2.resourceserver.jwt.jwk-set-uri=http://127.0.0.1:1/llaves"})
 @ContextConfiguration(classes = ApiTest.Api.class)
-@ActiveProfiles("local")
 class ApiTest {
     private static final AccountId SOURCE = AccountId.next();
     private static final AccountId DESTINATION = AccountId.next();
@@ -132,7 +133,7 @@ class ApiTest {
 
     @Test
     void theKeyIsMandatory() {
-        client.post().uri("/api/v1/transfers").header("X-Local-User", "ana")
+        as("customer").post().uri("/api/v1/transfers")
                 .contentType(MediaType.APPLICATION_JSON).bodyValue(transferOf("80.00")).exchange()
                 .expectStatus().isBadRequest();
         verifyNoInteractions(executeTransfer);
@@ -149,11 +150,29 @@ class ApiTest {
         verifyNoInteractions(executeTransfer);
     }
 
+    // En estas pruebas nadie publica las llaves, así que ningún token se puede comprobar.
+    @Test
+    void ifTheTokenCannotBeCheckedNobodyEnters() {
+        String token = "eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJhbmEifQ.c2luLWZpcm1h";
+        client.post().uri("/api/v1/transfers").headers(headers -> headers.setBearerAuth(token)).exchange()
+                .expectStatus().isEqualTo(503).expectHeader().valueEquals("Retry-After", "1")
+                .expectBody().jsonPath("$.code").isEqualTo("IDENTITY_UNAVAILABLE");
+        verifyNoInteractions(executeTransfer);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"customer,/api/v1/customers", "operator,/api/v1/transfers", "operator,/api/v1/ruta-sin-regla"})
+    void eachRoleOnlyDoesItsWork(String role, String path) {
+        as(role).post().uri(path).contentType(MediaType.APPLICATION_JSON).bodyValue("{}").exchange()
+                .expectStatus().isForbidden().expectBody().jsonPath("$.code").isEqualTo("FORBIDDEN");
+        verifyNoInteractions(executeTransfer, registerCustomer, openAccount);
+    }
+
     @Test
     void unknownRoutesAndMethodsAreAlsoProblems() {
-        client.get().uri("/api/v1/nada").header("X-Local-User", "ana").exchange()
+        as("customer").get().uri("/api/v1/transfers/nada").exchange()
                 .expectStatus().isNotFound().expectBody().jsonPath("$.code").isEqualTo("NOT_FOUND");
-        client.get().uri("/api/v1/transfers").header("X-Local-User", "ana").exchange()
+        as("customer").get().uri("/api/v1/transfers").exchange()
                 .expectStatus().isEqualTo(405).expectHeader().valueEquals("Allow", "POST")
                 .expectBody().jsonPath("$.code").isEqualTo("METHOD_NOT_ALLOWED");
     }
@@ -168,9 +187,14 @@ class ApiTest {
     }
 
     private WebTestClient.ResponseSpec send(String body) {
-        return client.post().uri("/api/v1/transfers")
-                .header("X-Local-User", "ana").header("Idempotency-Key", "clave-0001")
+        return as("customer").post().uri("/api/v1/transfers")
+                .header("Idempotency-Key", "clave-0001")
                 .contentType(MediaType.APPLICATION_JSON).bodyValue(body).exchange();
+    }
+
+    private WebTestClient as(String role) {
+        return client.mutateWith(mockJwt().jwt(token -> token.subject("ana"))
+                .authorities(new SimpleGrantedAuthority("ROLE_" + role)));
     }
 
     private static String transferOf(String amount) {

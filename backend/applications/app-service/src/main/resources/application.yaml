@@ -5,6 +5,15 @@ server:
 spring:
   application:
     name: "corebank360"
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          # La dirección de las llaves va aparte para que la API inicie aunque Keycloak no responda.
+          issuer-uri: "${IDENTITY_ISSUER:http://localhost:8081/realms/corebank}"
+          jwk-set-uri: "${IDENTITY_ISSUER:http://localhost:8081/realms/corebank}/protocol/openid-connect/certs"
+          audiences: "corebank-api"
+          jws-algorithms: "RS256"
   devtools:
     add-properties: false
 adapters:
@@ -22,7 +31,7 @@ management:
   endpoints:
     web:
       exposure:
-        include: "health,prometheus"
+        include: "health"
   endpoint:
     health:
       probes:

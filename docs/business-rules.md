@@ -100,7 +100,7 @@ K debe ser anterior a cualquier transacción que siga abierta. De lo contrario, 
 | Documento o identidad ya registrados | 409 `CUSTOMER_ALREADY_EXISTS` |
 | Misma clave con otra solicitud | 422 `IDEMPOTENCY_KEY_REUSED` |
 
-Sin identidad, toda la API responde 401 `UNAUTHENTICATED`. Una solicitud que no se entiende recibe 400 `INVALID_REQUEST`.
+Sin un token válido, la API responde 401 `UNAUTHENTICATED`; con un rol que no corresponde, 403 `FORBIDDEN`. Registrar clientes y abrir cuentas es del rol `operator`; transferir, del rol `customer`. Si no se pueden obtener las llaves de Keycloak, nadie entra: 503 `IDENTITY_UNAVAILABLE`. Una solicitud que no se entiende recibe 400 `INVALID_REQUEST`.
 
 ## Repetir después de un rechazo
 

@@ -24,8 +24,8 @@ Una historia está hecha cuando sus criterios tienen una prueba automática, las
 | CB-004 | Transferencia atómica e idempotente | P0 | 002, 003 | 2, 3, 4 | hecho |
 | CB-005 | Registrar clientes y abrir cuentas | P1 | 004 | 1 | hecho |
 | CB-006 | API REST de clientes, cuentas y transferencias | P1 | 005 | 4 | hecho |
-| CB-007 | Seguridad con Keycloak | P1 | 006 | 9 | siguiente |
-| CB-008 | Consultar saldo y movimientos | P1 | 006 | | pendiente |
+| CB-007 | Seguridad con Keycloak | P1 | 006 | 9 | hecho |
+| CB-008 | Consultar saldo y movimientos | P1 | 006 | | siguiente |
 | CB-009 | Trazas, métricas y llamadas bloqueantes en la API | P1 | 006 | 7 | pendiente |
 | CB-010 | Publicar eventos desde Outbox | P1 | 004 | 8 | pendiente |
 | CB-011 | Consumir eventos sin repetir efectos, con DLQ | P1 | 010 | 8 | pendiente |

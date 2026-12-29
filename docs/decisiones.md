@@ -200,11 +200,11 @@ Cada una responde tres cosas: qué se hizo, por qué, y qué pasaría con la opc
 
 **La opción obvia:** `"amount": 150000.00`. Funciona con los importes de las pruebas y falla con los grandes.
 
-## 25. La API está cerrada antes de tener seguridad
+## 25. La API estuvo cerrada antes de tener seguridad
 
-**Qué:** toda la API exige una identidad. Mientras llega Keycloak (CB-007), solo el perfil `local` acepta una de prueba, en la cabecera `X-Local-User`. Sin ese perfil, la cabecera se ignora y la respuesta es 401. Además, la API solo escucha en este computador.
+**Qué:** en CB-006, la API ya exigía una identidad y solo un modo local aceptaba una de prueba. CB-007 borró ese modo y puso Keycloak en su lugar. Los controladores no cambiaron.
 
-**Por qué:** si olvidamos algo, el resultado es una API que no responde, no una API abierta. Los controladores no saben de dónde viene la identidad, así que CB-007 no los cambia.
+**Por qué:** si olvidábamos algo, el resultado era una API que no responde, no una API abierta. La API solo escucha en este computador, salvo que se configure otra cosa.
 
 **La opción obvia:** dejarla abierta "por ahora". Ese ahora suele llegar a producción.
 
@@ -215,3 +215,37 @@ Cada una responde tres cosas: qué se hizo, por qué, y qué pasaría con la opc
 **Qué pasó:** en la primera versión, la respuesta 401 salía sin cabeceras de seguridad. Una prueba lo mostró. El mismo orden habría impedido usar la API desde Angular: el navegador pregunta primero con `OPTIONS`, sin token, y habría recibido un 401.
 
 **La opción obvia:** no declarar el orden y confiar en el que use Spring.
+
+## 27. Comprobar para quién es el token
+
+**Qué:** la API revisa la firma, el vencimiento, quién emitió el token y su audiencia, es decir, para qué API se emitió. También fija el algoritmo de firma en RS256.
+
+**Por qué:** Keycloak firma los tokens de todas las aplicaciones con la misma llave. Sin revisar la audiencia, un token emitido para otra aplicación, quizá menos cuidada, abriría el banco.
+
+**Cómo se comprobó:** una prueba parte de un token válido y le cambia una sola cosa cada vez: vencido, de otro emisor, para otra API, firmado por otro, sin firma. Todos reciben 401.
+
+**La opción obvia:** revisar que la firma sea válida. Es lo primero que muestran los tutoriales, y el token de la otra aplicación también tiene una firma válida.
+
+## 28. El rol abre la puerta, el caso de uso revisa la cuenta
+
+**Qué:** el rol dice qué puede hacer alguien: `operator` abre cuentas y `customer` transfiere. De quién es cada cuenta lo comprueba el caso de uso con la base de datos.
+
+**Por qué:** todos los clientes tienen el mismo rol. Si solo revisáramos el rol, cualquier cliente podría mover el dinero de otro. Es el primer riesgo de la lista de OWASP para API, donde se llama BOLA.
+
+**Una ruta sin regla queda bloqueada.** Si alguien crea una y olvida decir quién la usa, responde 403.
+
+## 29. No poder comprobar un token no es un token malo
+
+**Qué:** si Keycloak no responde y faltan sus llaves públicas, la API responde 503 y no deja entrar a nadie.
+
+**Qué pasó:** la primera versión respondía 500, porque Spring trata ese caso como un error inesperado. Una prueba con las llaves desconectadas lo mostró.
+
+**Por qué no 401:** un 401 le dice a la aplicación que la sesión terminó. Una falla de un minuto cerraría la sesión de todos los clientes.
+
+## 30. Un cliente de Keycloak para la web y otro para la terminal
+
+**Qué:** la web usará el flujo con código y PKCE, donde la contraseña solo se escribe en la página de Keycloak. Para probar con `curl` hay otro cliente, que cambia usuario y contraseña por un token.
+
+**Por qué:** ese segundo flujo es cómodo, pero la aplicación ve la contraseña, y OAuth 2.1 lo elimina. Aquí existe solo en el realm de ejemplo.
+
+**Los tokens no llevan nombre ni correo.** La API no los necesita, y un token termina copiado en muchos sitios.
