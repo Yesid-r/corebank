@@ -4,8 +4,11 @@ import co.com.corebank360.model.ledger.JournalEntry;
 import co.com.corebank360.model.ledger.LedgerAccountRef;
 import co.com.corebank360.model.ledger.LedgerLine;
 import co.com.corebank360.model.ledger.gateways.LedgerRepository;
+import co.com.corebank360.model.shared.AccountId;
+import co.com.corebank360.model.shared.UuidV7;
 import io.r2dbc.spi.Parameter;
 import io.r2dbc.spi.Parameters;
+import java.util.Currency;
 import java.util.UUID;
 import org.springframework.r2dbc.core.DatabaseClient;
 import org.springframework.stereotype.Repository;
@@ -18,6 +21,18 @@ public class R2dbcLedgerRepository implements LedgerRepository {
 
     public R2dbcLedgerRepository(DatabaseClient database) {
         this.database = database;
+    }
+
+    @Override
+    public Mono<Void> openDeposit(AccountId account, Currency currency) {
+        return database.sql("""
+                        INSERT INTO ledger_account (ledger_account_id, kind, normal_side, account_id, currency)
+                        VALUES (:id, 'CUSTOMER_DEPOSIT', 'CREDIT', :account, :currency)
+                        """)
+                .bind("id", UuidV7.next())
+                .bind("account", account.value())
+                .bind("currency", currency.getCurrencyCode())
+                .then();
     }
 
     // concatMap conserva el orden y usa la conexión de la transacción para una línea a la vez.

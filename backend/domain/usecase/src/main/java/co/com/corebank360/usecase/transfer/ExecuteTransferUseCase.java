@@ -14,6 +14,7 @@ import co.com.corebank360.model.ledger.gateways.LedgerRepository;
 import co.com.corebank360.model.shared.BusinessException;
 import co.com.corebank360.model.shared.CustomerId;
 import co.com.corebank360.model.shared.ErrorCode;
+import co.com.corebank360.model.shared.TransferId;
 import co.com.corebank360.model.shared.gateways.UnitOfWork;
 import co.com.corebank360.model.transfer.RejectionReason;
 import co.com.corebank360.model.transfer.Transfer;
@@ -83,7 +84,7 @@ public class ExecuteTransferUseCase {
     private Mono<Transfer> originalResult(CustomerId customer, IdempotencyKey key, Fingerprint fingerprint) {
         return idempotency.find(customer, key)
                 .flatMap(original -> original.fingerprint().equals(fingerprint)
-                        ? transfers.findById(original.transferId())
+                        ? transfers.findById(new TransferId(original.resultId()))
                         : fail(ErrorCode.IDEMPOTENCY_KEY_REUSED, "La clave ya se usó con otra solicitud"));
     }
 

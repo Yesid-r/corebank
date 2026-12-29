@@ -4,6 +4,7 @@ import co.com.corebank360.model.idempotency.Fingerprint;
 import co.com.corebank360.model.idempotency.IdempotencyKey;
 import co.com.corebank360.model.idempotency.IdempotencyRecord;
 import co.com.corebank360.model.idempotency.gateways.IdempotencyRepository;
+import co.com.corebank360.model.shared.AccountId;
 import co.com.corebank360.model.shared.BusinessException;
 import co.com.corebank360.model.shared.CustomerId;
 import co.com.corebank360.model.shared.ErrorCode;
@@ -40,12 +41,23 @@ public class R2dbcIdempotencyRepository implements IdempotencyRepository {
 
     @Override
     public Mono<Void> complete(CustomerId customer, IdempotencyKey key, TransferId transfer) {
-        return database.sql("""
-                        UPDATE idempotency_record
-                        SET transfer_id = :transfer
-                        WHERE customer_id = :customer AND idem_key = :key
-                        """)
-                .bind("transfer", transfer.value())
+        return complete(customer, key, transfer.value(), """
+                UPDATE idempotency_record SET transfer_id = :result
+                WHERE customer_id = :customer AND idem_key = :key
+                """);
+    }
+
+    @Override
+    public Mono<Void> complete(CustomerId customer, IdempotencyKey key, AccountId openedAccount) {
+        return complete(customer, key, openedAccount.value(), """
+                UPDATE idempotency_record SET account_id = :result
+                WHERE customer_id = :customer AND idem_key = :key
+                """);
+    }
+
+    private Mono<Void> complete(CustomerId customer, IdempotencyKey key, UUID result, String sql) {
+        return database.sql(sql)
+                .bind("result", result)
                 .bind("customer", customer.value())
                 .bind("key", key.value())
                 .fetch().rowsUpdated()
@@ -55,7 +67,7 @@ public class R2dbcIdempotencyRepository implements IdempotencyRepository {
     @Override
     public Mono<IdempotencyRecord> find(CustomerId customer, IdempotencyKey key) {
         return database.sql("""
-                        SELECT fingerprint, transfer_id
+                        SELECT fingerprint, coalesce(transfer_id, account_id) AS result_id
                         FROM idempotency_record
                         WHERE customer_id = :customer AND idem_key = :key
                         """)
@@ -63,7 +75,7 @@ public class R2dbcIdempotencyRepository implements IdempotencyRepository {
                 .bind("key", key.value())
                 .map(row -> new IdempotencyRecord(customer, key,
                         new Fingerprint(row.get("fingerprint", String.class)),
-                        new TransferId(row.get("transfer_id", UUID.class))))
+                        row.get("result_id", UUID.class)))
                 .one();
     }
 }

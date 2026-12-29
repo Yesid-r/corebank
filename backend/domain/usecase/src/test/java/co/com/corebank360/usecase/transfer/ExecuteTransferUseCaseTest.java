@@ -77,7 +77,7 @@ class ExecuteTransferUseCaseTest {
         when(accounts.debitIfSufficient(any(), any())).thenReturn(Mono.just(true));
         when(accounts.credit(any(), any())).thenReturn(Mono.empty());
         when(idempotency.reserve(any(), any(), any())).thenReturn(Mono.just(true));
-        when(idempotency.complete(any(), any(), any())).thenReturn(Mono.empty());
+        when(idempotency.complete(any(), any(), any(TransferId.class))).thenReturn(Mono.empty());
         when(transfers.save(any())).thenReturn(Mono.empty());
         when(ledger.append(any())).thenReturn(Mono.empty());
         when(outbox.save(any())).thenReturn(Mono.empty());
@@ -151,7 +151,7 @@ class ExecuteTransferUseCaseTest {
         verify(idempotency).reserve(any(), any(), fingerprint.capture());
         when(idempotency.reserve(any(), any(), any())).thenReturn(Mono.just(false));
         when(idempotency.find(ANA, COMMAND.key())).thenReturn(Mono.just(
-                new IdempotencyRecord(ANA, COMMAND.key(), fingerprint.getValue(), original.id())));
+                new IdempotencyRecord(ANA, COMMAND.key(), fingerprint.getValue(), original.id().value())));
         when(transfers.findById(original.id())).thenReturn(Mono.just(original));
 
         assertEquals(original, useCase.execute(COMMAND).block());
@@ -162,7 +162,7 @@ class ExecuteTransferUseCaseTest {
     void theSameKeyWithAnotherRequestFails() {
         when(idempotency.reserve(any(), any(), any())).thenReturn(Mono.just(false));
         when(idempotency.find(ANA, COMMAND.key())).thenReturn(Mono.just(
-                new IdempotencyRecord(ANA, COMMAND.key(), Fingerprint.of("otra"), TransferId.next())));
+                new IdempotencyRecord(ANA, COMMAND.key(), Fingerprint.of("otra"), TransferId.next().value())));
         assertFails(ErrorCode.IDEMPOTENCY_KEY_REUSED);
     }
 
