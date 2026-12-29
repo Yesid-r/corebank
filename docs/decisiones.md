@@ -287,3 +287,45 @@ Cada una responde tres cosas: qué se hizo, por qué, y qué pasaría con la opc
 **Por qué:** es la regla de seguridad más importante de la API. Copiada en cada caso de uso, un día alguien corrige dos copias y olvida la tercera.
 
 **La opción obvia:** copiarla, porque son pocas líneas. Con la primera copia todavía no se nota; con la tercera, ya hay que buscarlas.
+
+## 34. Un identificador que sigue la solicitud
+
+**Qué:** cada solicitud tiene un identificador de traza. Aparece en los logs y en las respuestas de error, como `traceId`.
+
+**Por qué:** cuando alguien dice "me falló una transferencia", ese dato lleva directo a su solicitud. Sin él hay que adivinar por la hora.
+
+**Lo difícil con WebFlux:** en una aplicación tradicional, un hilo atiende la solicitud completa y el identificador se guarda en ese hilo. Aquí la solicitud entra por un hilo y termina en otro, el que recibe la respuesta de PostgreSQL. `context-propagation: auto` lo lleva de uno a otro. Una prueba lo comprueba, y falla si se quita esa opción.
+
+**Su límite:** los logs internos del driver de PostgreSQL no llevan el identificador, porque se escriben fuera de Reactor.
+
+**La opción obvia:** guardar un UUID en el `MDC` al recibir la solicitud. Funciona hasta el primer cambio de hilo; después falta o, peor, aparece el de otra persona.
+
+## 35. Una línea por solicitud, sin copiar lo que llega
+
+**Qué:** el log anota el método, la ruta declarada, el estado y la duración: `GET /api/v1/accounts/{accountId}/balance 200 OK 26 ms`.
+
+**Por qué la ruta declarada:** la recibida la escribe quien llama, y puede traer datos personales o texto pensado para engañar a quien lee el log.
+
+**La opción obvia:** anotar la solicitud completa "para depurar". Así llegan los documentos y los tokens a los logs.
+
+## 36. Contar errores por código, nunca por cliente
+
+**Qué:** hay una métrica con los errores por código y otra con las transacciones repetidas por un deadlock. Spring agrega la duración de las solicitudes y el uso del pool de conexiones.
+
+**Por qué:** cada valor distinto de una etiqueta crea una serie nueva en la base de métricas. Los códigos son unas veinte series; los clientes pueden ser miles, y agotan su memoria.
+
+**Para una pregunta sobre un cliente** se usan los logs y las trazas.
+
+## 37. La API envía sus métricas, nadie entra a buscarlas
+
+**Qué:** se usa OpenTelemetry, que envía trazas y métricas. Se quitó la dirección `/actuator/prometheus` que propone el scaffold.
+
+**Por qué:** esa dirección tendría que quedar abierta o necesitar otra credencial, y muestra rutas, errores y volumen de uso. OpenTelemetry además es un estándar: cambiar Grafana por otra herramienta no toca el código.
+
+**La opción obvia:** dejar `/actuator/prometheus` pública "porque son solo métricas".
+
+## 38. Probar al vigilante
+
+**Qué:** una prueba bloquea a propósito un hilo de los que atienden solicitudes y exige que BlockHound lo detecte.
+
+**Por qué:** BlockHound avisa haciendo fallar otras pruebas. Si una actualización lo desactivara, todas pasarían igual y nadie lo sabría. El silencio de una alarma puede significar que todo va bien o que está desconectada.
