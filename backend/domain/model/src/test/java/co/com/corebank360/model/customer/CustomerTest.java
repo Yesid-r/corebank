@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import co.com.corebank360.model.shared.BusinessException;
+import co.com.corebank360.model.shared.CustomerId;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -35,6 +36,20 @@ class CustomerTest {
         var customer = Customer.register("ana", DOCUMENT, " Ana Prueba ", "ana@example.com");
         assertTrue(customer.isActive());
         assertEquals("Ana Prueba", customer.fullName());
-        assertFalse((customer + " " + customer.document()).matches(".*(Ana|1000001|example).*"));
+        assertEquals("Customer[" + customer.id().value() + ", ACTIVE]", customer.toString());
+        assertEquals("CC ***", customer.document().toString());
+    }
+
+    @Test
+    void aBlockedCustomerIsNotActive() {
+        var blocked = new Customer(CustomerId.next(), "ana", DOCUMENT, "Ana", "ana@example.com", CustomerStatus.BLOCKED);
+        assertFalse(blocked.isActive());
+    }
+
+    @Test
+    void acceptsNamesUpToTwoHundredCharacters() {
+        assertEquals(200, Customer.register("ana", DOCUMENT, "a".repeat(200), "ana@example.com").fullName().length());
+        assertThrows(BusinessException.class,
+                () -> Customer.register("ana", DOCUMENT, "a".repeat(201), "ana@example.com"));
     }
 }
