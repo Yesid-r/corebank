@@ -1,0 +1,5 @@
+spring:
+  application:
+    name: "corebank360"
+  devtools:
+    add-properties: false
