@@ -1,0 +1,43 @@
+# Entorno local. Copia .env.example a .env y cambia las contraseñas antes de iniciar.
+services:
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: corebank
+      POSTGRES_USER: corebank_owner
+      POSTGRES_PASSWORD: ${DB_OWNER_PASSWORD:?define DB_OWNER_PASSWORD en .env}
+    ports: ["127.0.0.1:5432:5432"]
+    volumes: ["postgres-data:/var/lib/postgresql"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U corebank_owner -d corebank"]
+      interval: 2s
+      retries: 30
+
+  # Aplica las migraciones y termina. Es el único que usa el dueño del esquema.
+  flyway:
+    image: flyway/flyway:12-alpine
+    command: migrate
+    environment:
+      FLYWAY_URL: jdbc:postgresql://postgres:5432/corebank
+      FLYWAY_USER: corebank_owner
+      FLYWAY_PASSWORD: ${DB_OWNER_PASSWORD}
+    volumes: ["./database/migrations:/flyway/sql:ro"]
+    depends_on:
+      postgres: {condition: service_healthy}
+
+  # Crea el usuario limitado de la API o actualiza su contraseña.
+  api-user:
+    image: postgres:18-alpine
+    environment:
+      PGHOST: postgres
+      PGDATABASE: corebank
+      PGUSER: corebank_owner
+      PGPASSWORD: ${DB_OWNER_PASSWORD}
+      API_PASSWORD: ${DB_PASSWORD:?define DB_PASSWORD en .env}
+    volumes: ["./database/api-user.sql:/api-user.sql:ro"]
+    entrypoint: ["psql", "-v", "ON_ERROR_STOP=1", "-f", "/api-user.sql"]
+    depends_on:
+      flyway: {condition: service_completed_successfully}
+
+volumes:
+  postgres-data:
