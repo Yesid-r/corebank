@@ -23,8 +23,8 @@ Una historia está hecha cuando sus criterios tienen una prueba automática, las
 | CB-003 | Esquema de PostgreSQL y permisos | P0 | 001 | 1 | hecho |
 | CB-004 | Transferencia atómica e idempotente | P0 | 002, 003 | 2, 3, 4 | hecho |
 | CB-005 | Registrar clientes y abrir cuentas | P1 | 004 | 1 | hecho |
-| CB-006 | API REST de clientes, cuentas y transferencias | P1 | 005 | 4 | siguiente |
-| CB-007 | Seguridad con Keycloak | P1 | 006 | 9 | pendiente |
+| CB-006 | API REST de clientes, cuentas y transferencias | P1 | 005 | 4 | hecho |
+| CB-007 | Seguridad con Keycloak | P1 | 006 | 9 | siguiente |
 | CB-008 | Consultar saldo y movimientos | P1 | 006 | | pendiente |
 | CB-009 | Trazas, métricas y llamadas bloqueantes en la API | P1 | 006 | 7 | pendiente |
 | CB-010 | Publicar eventos desde Outbox | P1 | 004 | 8 | pendiente |
