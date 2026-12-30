@@ -58,7 +58,7 @@ Una cuenta nace en cero. Si se abre con fondos ficticios, se registra un asiento
 | Saldo efectivo en la fecha T | `effective_at <= T` |
 | Saldo en T según lo que se sabía en K | `effective_at <= T AND recorded_at <= K` |
 
-K debe ser anterior a cualquier transacción que siga abierta. De lo contrario, una transacción que confirme después cambiaría la respuesta.
+K debe ser anterior a cualquier transacción que siga abierta. De lo contrario, una transacción que confirme después cambiaría la respuesta. Por eso la consulta espera primero a que terminen las operaciones en curso de esa cuenta, y no acepta fechas futuras.
 
 ### Idempotencia
 
@@ -103,6 +103,18 @@ K debe ser anterior a cualquier transacción que siga abierta. De lo contrario, 
 Sin un token válido, la API responde 401 `UNAUTHENTICATED`; con un rol que no corresponde, 403 `FORBIDDEN`. Registrar clientes y abrir cuentas es del rol `operator`; transferir y consultar una cuenta, del rol `customer`. Consultar una cuenta ajena responde 404 `ACCOUNT_NOT_FOUND`, igual que una inexistente; un cursor o un tamaño de página inválido, 400 `INVALID_QUERY`. Si no se pueden obtener las llaves de Keycloak, nadie entra: 503 `IDENTITY_UNAVAILABLE`. Una solicitud que no se entiende recibe 400 `INVALID_REQUEST`.
 
 Volver a enviar un evento es del rol `operator`: responde 202, o 404 `EVENT_NOT_FOUND` si no existe.
+
+## Resultados de un reverso
+
+Lo pide el rol `operator`, con un motivo y, si hace falta, una fecha desde la que aplica.
+
+| Situación | HTTP |
+|---|---|
+| Reversada, o ya estaba reversada | 201 |
+| Falta el motivo, o la fecha es anterior a la transferencia o futura | 400 `INVALID_REVERSAL` |
+| Transferencia inexistente | 404 `TRANSFER_NOT_FOUND` |
+| La transferencia fue rechazada y no movió dinero | 422 `TRANSFER_NOT_REVERSIBLE` |
+| El destinatario ya no tiene fondos, o una cuenta está cerrada | 422 `REVERSAL_NEEDS_REVIEW`; el intento queda guardado |
 
 ## Repetir después de un rechazo
 

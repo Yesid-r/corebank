@@ -9,8 +9,10 @@ import co.com.corebank360.usecase.account.GetBalanceUseCase;
 import co.com.corebank360.usecase.account.OpenAccountUseCase;
 import co.com.corebank360.usecase.customer.RegisterCustomerUseCase;
 import co.com.corebank360.usecase.event.RepublishEventUseCase;
+import co.com.corebank360.usecase.ledger.GetHistoricalBalanceUseCase;
 import co.com.corebank360.usecase.ledger.ListMovementsUseCase;
 import co.com.corebank360.usecase.transfer.ExecuteTransferUseCase;
+import co.com.corebank360.usecase.transfer.ReverseTransferUseCase;
 import java.lang.reflect.RecordComponent;
 import java.util.Arrays;
 import java.util.List;
@@ -54,6 +56,10 @@ class OpenApiContractTest {
     private ListMovementsUseCase listMovements;
     @MockitoBean
     private RepublishEventUseCase republishEvent;
+    @MockitoBean
+    private ReverseTransferUseCase reverseTransfer;
+    @MockitoBean
+    private GetHistoricalBalanceUseCase getHistoricalBalance;
 
     private Map<String, Object> contract;
 
@@ -87,7 +93,8 @@ class OpenApiContractTest {
                 AccountController.AccountRequest.class, AccountController.AccountResponse.class,
                 TransferController.TransferRequest.class, TransferController.TransferResponse.class,
                 StatementController.BalanceResponse.class, StatementController.MovementsResponse.class,
-                StatementController.MovementResponse.class)) {
+                StatementController.MovementResponse.class, StatementController.HistoricalBalanceResponse.class,
+                ReversalController.ReversalRequest.class, ReversalController.ReversalResponse.class)) {
             Set<String> fields = Arrays.stream(body.getRecordComponents()).map(RecordComponent::getName)
                     .collect(Collectors.toSet());
             assertEquals(section(schema(body.getSimpleName()), "properties").keySet(), fields, body.getSimpleName());

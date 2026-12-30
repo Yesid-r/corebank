@@ -1,6 +1,7 @@
 package co.com.corebank360.r2dbc;
 
 import co.com.corebank360.model.ledger.EntrySide;
+import co.com.corebank360.model.ledger.HistoricalBalance;
 import co.com.corebank360.model.ledger.JournalEntry;
 import co.com.corebank360.model.ledger.JournalEntryType;
 import co.com.corebank360.model.ledger.LedgerAccountRef;
@@ -18,6 +19,8 @@ import io.r2dbc.spi.Parameters;
 import io.r2dbc.spi.Readable;
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.Currency;
 import java.util.Optional;
 import java.util.UUID;
@@ -78,6 +81,42 @@ public class R2dbcLedgerRepository implements LedgerRepository {
                         .all());
     }
 
+    @Override
+    public Mono<UUID> entryOf(TransferId transfer) {
+        return database.sql("SELECT journal_entry_id FROM journal_entry WHERE transfer_id = :transfer")
+                .bind("transfer", transfer.value())
+                .map(row -> row.get("journal_entry_id", UUID.class))
+                .one();
+    }
+
+    // El signo sale del lado normal de la cuenta: para un depósito, el crédito suma y el débito resta.
+    @Override
+    public Mono<HistoricalBalance> balanceAt(AccountId account, Optional<Instant> effectiveAt,
+                                             Optional<Instant> knownAt) {
+        return database.sql("""
+                        SELECT a.currency, coalesce(sum(CASE l.side WHEN a.normal_side THEN l.amount
+                                                                    ELSE -l.amount END), 0) AS balance
+                        FROM ledger_account a
+                        LEFT JOIN (ledger_entry l JOIN journal_entry j USING (journal_entry_id))
+                            ON l.ledger_account_id = a.ledger_account_id
+                            AND j.effective_at <= coalesce(:effectiveAt, 'infinity')
+                            AND j.recorded_at <= coalesce(:knownAt, 'infinity')
+                        WHERE a.account_id = :account
+                        GROUP BY a.currency
+                        """)
+                .bind("account", account.value())
+                .bind("effectiveAt", nullable(effectiveAt))
+                .bind("knownAt", nullable(knownAt))
+                .map(row -> new HistoricalBalance(row.get("balance", BigDecimal.class).setScale(2),
+                        Currency.getInstance(row.get("currency", String.class))))
+                .one();
+    }
+
+    private static Parameter nullable(Optional<Instant> date) {
+        return date.map(value -> (Parameter) Parameters.in(value.atOffset(ZoneOffset.UTC)))
+                .orElseGet(() -> Parameters.in(OffsetDateTime.class));
+    }
+
     private Mono<Long> lineOf(AccountId account, UUID movement) {
         return database.sql("""
                         SELECT l.ledger_entry_id
@@ -109,8 +148,9 @@ public class R2dbcLedgerRepository implements LedgerRepository {
                 .map(id -> (Parameter) Parameters.in(id.value()))
                 .orElseGet(() -> Parameters.in(UUID.class));
         return database.sql("""
-                        INSERT INTO journal_entry (journal_entry_id, type, transfer_id, effective_at, recorded_at)
-                        SELECT :id, :type, :transfer, t.now, t.now
+                        INSERT INTO journal_entry (journal_entry_id, type, transfer_id, reverses_entry_id, effective_at,
+                                                   recorded_at)
+                        SELECT :id, :type, :transfer, :reverses, LEAST(:effectiveAt, t.now), t.now
                         FROM (SELECT GREATEST(clock_timestamp(), max(last.recorded_at)) AS now
                               FROM ledger_account a
                               CROSS JOIN LATERAL (
@@ -124,6 +164,9 @@ public class R2dbcLedgerRepository implements LedgerRepository {
                 .bind("id", entry.id())
                 .bind("type", entry.type().name())
                 .bind("transfer", transfer)
+                .bind("reverses", entry.reverses().map(id -> (Parameter) Parameters.in(id))
+                        .orElseGet(() -> Parameters.in(UUID.class)))
+                .bind("effectiveAt", nullable(entry.effectiveAt()))
                 .then();
     }
 

@@ -127,6 +127,60 @@ paths:
         '404': {$ref: '#/components/responses/Problem'}
         '500': {$ref: '#/components/responses/Problem'}
         '503': {$ref: '#/components/responses/Busy'}
+  /api/v1/accounts/{accountId}/historical-balance:
+    get:
+      operationId: getHistoricalBalance
+      summary: Calcula el saldo de una cuenta propia en una fecha (rol customer)
+      parameters:
+        - $ref: '#/components/parameters/AccountId'
+        - name: effectiveAt
+          in: query
+          description: Desde el punto de vista de cuándo ocurrieron los movimientos. Sin ella, todos.
+          schema: {type: string, format: date-time}
+        - name: knownAt
+          in: query
+          description: Solo con lo que el banco ya sabía en esa fecha. Sin ella, con todo lo que sabe hoy.
+          schema: {type: string, format: date-time}
+      responses:
+        '200':
+          description: Saldo en esa fecha
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/HistoricalBalanceResponse'}
+        '400': {$ref: '#/components/responses/Problem'}
+        '401': {$ref: '#/components/responses/Problem'}
+        '403': {$ref: '#/components/responses/Problem'}
+        '404': {$ref: '#/components/responses/Problem'}
+        '500': {$ref: '#/components/responses/Problem'}
+        '503': {$ref: '#/components/responses/Busy'}
+  /api/v1/transfers/{transferId}/reversals:
+    post:
+      operationId: reverseTransfer
+      summary: Deshace una transferencia con un asiento inverso (rol operator)
+      description: Repetir la solicitud devuelve el reverso que ya existe.
+      parameters:
+        - name: transferId
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReversalRequest'}
+      responses:
+        '201':
+          description: Transferencia reversada
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReversalResponse'}
+        '400': {$ref: '#/components/responses/Problem'}
+        '401': {$ref: '#/components/responses/Problem'}
+        '403': {$ref: '#/components/responses/Problem'}
+        '404': {$ref: '#/components/responses/Problem'}
+        '422': {$ref: '#/components/responses/Problem'}
+        '500': {$ref: '#/components/responses/Problem'}
+        '503': {$ref: '#/components/responses/Busy'}
   /api/v1/events/{eventId}/republish:
     post:
       operationId: republishEvent
@@ -242,6 +296,30 @@ components:
         available: {$ref: '#/components/schemas/Amount'}
         currency: {$ref: '#/components/schemas/Currency'}
         updatedAt: {type: string, format: date-time}
+    HistoricalBalanceResponse:
+      type: object
+      required: [accountId, balance, currency]
+      properties:
+        accountId: {type: string, format: uuid}
+        balance:
+          type: string
+          pattern: '^-?[0-9]{1,17}\.[0-9]{2}$'
+          description: Puede ser negativo si un reverso con fecha pasada cambió lo que ya había ocurrido
+        currency: {$ref: '#/components/schemas/Currency'}
+    ReversalRequest:
+      type: object
+      required: [reason]
+      properties:
+        reason: {type: string, minLength: 1, maxLength: 500}
+        effectiveAt: {type: string, format: date-time, description: Desde cuándo aplica. Sin ella, desde ahora}
+    ReversalResponse:
+      type: object
+      required: [id, transferId, status, createdAt]
+      properties:
+        id: {type: string, format: uuid}
+        transferId: {type: string, format: uuid}
+        status: {type: string, enum: [COMPLETED]}
+        createdAt: {type: string, format: date-time}
     MovementsResponse:
       type: object
       required: [movements, nextCursor]
@@ -295,6 +373,10 @@ components:
             - OPERATION_IN_PROGRESS
             - ACCOUNT_BUSY
             - EVENT_NOT_FOUND
+            - TRANSFER_NOT_FOUND
+            - INVALID_REVERSAL
+            - TRANSFER_NOT_REVERSIBLE
+            - REVERSAL_NEEDS_REVIEW
             - INSUFFICIENT_FUNDS
             - ACCOUNT_NOT_OPERATIONAL
         transferId: {type: string, format: uuid, description: Solo si la transferencia quedó rechazada}

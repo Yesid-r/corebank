@@ -10,6 +10,7 @@ import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.reactive.server.SecurityMockServerConfigurers.mockJwt;
 
 import co.com.corebank360.model.ledger.EntrySide;
+import co.com.corebank360.model.ledger.HistoricalBalance;
 import co.com.corebank360.model.ledger.JournalEntryType;
 import co.com.corebank360.model.ledger.Movement;
 import co.com.corebank360.model.ledger.MovementPage;
@@ -17,16 +18,21 @@ import co.com.corebank360.model.shared.AccountId;
 import co.com.corebank360.model.shared.BusinessException;
 import co.com.corebank360.model.shared.ErrorCode;
 import co.com.corebank360.model.shared.Money;
+import co.com.corebank360.model.shared.TransferId;
 import co.com.corebank360.model.shared.UuidV7;
 import co.com.corebank360.model.transfer.RejectionReason;
+import co.com.corebank360.model.transfer.Reversal;
 import co.com.corebank360.model.transfer.Transfer;
 import co.com.corebank360.model.transfer.TransferOrder;
 import co.com.corebank360.usecase.account.GetBalanceUseCase;
 import co.com.corebank360.usecase.account.OpenAccountUseCase;
 import co.com.corebank360.usecase.customer.RegisterCustomerUseCase;
 import co.com.corebank360.usecase.event.RepublishEventUseCase;
+import co.com.corebank360.usecase.ledger.GetHistoricalBalanceUseCase;
 import co.com.corebank360.usecase.ledger.ListMovementsUseCase;
 import co.com.corebank360.usecase.transfer.ExecuteTransferUseCase;
+import co.com.corebank360.usecase.transfer.ReversalCommand;
+import co.com.corebank360.usecase.transfer.ReverseTransferUseCase;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import io.micrometer.tracing.Tracer;
@@ -86,6 +92,10 @@ class ApiTest {
     private ListMovementsUseCase listMovements;
     @MockitoBean
     private RepublishEventUseCase republishEvent;
+    @MockitoBean
+    private ReverseTransferUseCase reverseTransfer;
+    @MockitoBean
+    private GetHistoricalBalanceUseCase getHistoricalBalance;
 
     @Test
     void aCompletedTransferIsCreatedInTheNameOfTheCaller() {
@@ -107,6 +117,45 @@ class ApiTest {
         republishAs("customer", event).expectStatus().isForbidden();
         verifyNoInteractions(republishEvent);
         republishAs("operator", event).expectStatus().isAccepted();
+    }
+
+    @Test
+    void anOperatorReversesATransferAndACustomerCannot() {
+        var transfer = TransferId.next();
+        when(reverseTransfer.reverse(any())).thenReturn(Mono.just(Reversal.completed(transfer, "Duplicada", "eva", NOW)));
+
+        reverseAs("customer", transfer).expectStatus().isForbidden();
+        verifyNoInteractions(reverseTransfer);
+        reverseAs("operator", transfer).expectStatus().isCreated().expectBody()
+                .jsonPath("$.status").isEqualTo("COMPLETED").jsonPath("$.transferId").isEqualTo(transfer.value().toString());
+        verify(reverseTransfer).reverse(new ReversalCommand(transfer, "Duplicada", "eva", Optional.of(NOW)));
+    }
+
+    @Test
+    void aReversalThatNeedsReviewIsNotReportedAsDone() {
+        var transfer = TransferId.next();
+        when(reverseTransfer.reverse(any()))
+                .thenReturn(Mono.just(Reversal.needingReview(transfer, "Duplicada", "eva", NOW)));
+
+        reverseAs("operator", transfer).expectStatus().isEqualTo(422).expectBody()
+                .jsonPath("$.code").isEqualTo("REVERSAL_NEEDS_REVIEW");
+    }
+
+    private WebTestClient.ResponseSpec reverseAs(String role, TransferId transfer) {
+        return client.mutateWith(mockJwt().jwt(jwt -> jwt.subject("eva")).authorities(new SimpleGrantedAuthority("ROLE_" + role)))
+                .post().uri("/api/v1/transfers/{id}/reversals", transfer.value())
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue("{\"reason\":\"Duplicada\",\"effectiveAt\":\"" + NOW + "\"}").exchange();
+    }
+
+    @Test
+    void theHistoricalBalanceReceivesBothDatesAndCanBeNegative() {
+        when(getHistoricalBalance.get("ana", SOURCE, Optional.of(NOW), Optional.empty()))
+                .thenReturn(Mono.just(new HistoricalBalance(new java.math.BigDecimal("-5.00"), Money.COP)));
+
+        client.mutateWith(mockJwt().jwt(jwt -> jwt.subject("ana")).authorities(new SimpleGrantedAuthority("ROLE_customer")))
+                .get().uri("/api/v1/accounts/{id}/historical-balance?effectiveAt={at}", SOURCE.value(), NOW).exchange()
+                .expectStatus().isOk().expectBody().jsonPath("$.balance").isEqualTo("-5.00");
     }
 
     private WebTestClient.ResponseSpec republishAs(String role, java.util.UUID event) {

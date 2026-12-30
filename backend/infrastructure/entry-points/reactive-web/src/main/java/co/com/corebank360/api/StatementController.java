@@ -5,6 +5,7 @@ import co.com.corebank360.model.ledger.Movement;
 import co.com.corebank360.model.ledger.MovementPage;
 import co.com.corebank360.model.shared.AccountId;
 import co.com.corebank360.usecase.account.GetBalanceUseCase;
+import co.com.corebank360.usecase.ledger.GetHistoricalBalanceUseCase;
 import co.com.corebank360.usecase.ledger.ListMovementsUseCase;
 import java.security.Principal;
 import java.time.Instant;
@@ -22,10 +23,13 @@ import reactor.core.publisher.Mono;
 class StatementController {
     private final GetBalanceUseCase getBalance;
     private final ListMovementsUseCase listMovements;
+    private final GetHistoricalBalanceUseCase getHistoricalBalance;
 
-    StatementController(GetBalanceUseCase getBalance, ListMovementsUseCase listMovements) {
+    StatementController(GetBalanceUseCase getBalance, ListMovementsUseCase listMovements,
+                        GetHistoricalBalanceUseCase getHistoricalBalance) {
         this.getBalance = getBalance;
         this.listMovements = listMovements;
+        this.getHistoricalBalance = getHistoricalBalance;
     }
 
     @GetMapping("/api/v1/accounts/{accountId}/balance")
@@ -39,6 +43,18 @@ class StatementController {
                                       @RequestParam(name = "limit", defaultValue = "20") int limit) {
         return listMovements.list(caller.getName(), new AccountId(accountId), cursor, limit)
                 .map(MovementsResponse::from);
+    }
+
+    @GetMapping("/api/v1/accounts/{accountId}/historical-balance")
+    Mono<HistoricalBalanceResponse> historicalBalance(Principal caller, @PathVariable("accountId") UUID accountId,
+                                                      @RequestParam("effectiveAt") Optional<Instant> effectiveAt,
+                                                      @RequestParam("knownAt") Optional<Instant> knownAt) {
+        return getHistoricalBalance.get(caller.getName(), new AccountId(accountId), effectiveAt, knownAt)
+                .map(balance -> new HistoricalBalanceResponse(accountId, balance.amount().toPlainString(),
+                        balance.currency().getCurrencyCode()));
+    }
+
+    record HistoricalBalanceResponse(UUID accountId, String balance, String currency) {
     }
 
     record BalanceResponse(UUID accountId, String available, String currency, Instant updatedAt) {

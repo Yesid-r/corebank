@@ -14,8 +14,10 @@ import co.com.corebank360.usecase.account.GetBalanceUseCase;
 import co.com.corebank360.usecase.account.OpenAccountUseCase;
 import co.com.corebank360.usecase.customer.RegisterCustomerUseCase;
 import co.com.corebank360.usecase.event.RepublishEventUseCase;
+import co.com.corebank360.usecase.ledger.GetHistoricalBalanceUseCase;
 import co.com.corebank360.usecase.ledger.ListMovementsUseCase;
 import co.com.corebank360.usecase.transfer.ExecuteTransferUseCase;
+import co.com.corebank360.usecase.transfer.ReverseTransferUseCase;
 import com.nimbusds.jose.JOSEException;
 import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.JWSHeader;
@@ -82,6 +84,10 @@ class TokenTest {
     private ListMovementsUseCase listMovements;
     @MockitoBean
     private RepublishEventUseCase republishEvent;
+    @MockitoBean
+    private ReverseTransferUseCase reverseTransfer;
+    @MockitoBean
+    private GetHistoricalBalanceUseCase getHistoricalBalance;
 
     @DynamicPropertySource
     static void useTheLocalKeys(DynamicPropertyRegistry properties) {
