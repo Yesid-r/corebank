@@ -4,7 +4,7 @@ Laboratorio de banca digital para practicar decisiones de nivel senior: dinero c
 
 ## Estado
 
-Funciona la API REST sobre PostgreSQL, comprobada con pruebas: registro de clientes, apertura de cuentas, transferencias atómicas e idempotentes, saldo y movimientos. Keycloak emite los tokens y la API comprueba cada uno. Lo que sigue está en el [backlog](docs/backlog.md).
+Funciona la API REST sobre PostgreSQL, comprobada con pruebas: registro de clientes, apertura de cuentas, transferencias atómicas e idempotentes, saldo, movimientos y saldo histórico. Un operador puede reversar una transferencia y conciliar los saldos con el ledger. Cada transferencia publica un evento en RabbitMQ, que se audita una sola vez. Keycloak emite los tokens y la API comprueba cada uno. Lo que sigue está en el [backlog](docs/backlog.md).
 
 ## Requisitos
 
@@ -46,7 +46,7 @@ DB_PASSWORD=tu-clave RABBIT_PASSWORD=tu-otra-clave ./gradlew :app-service:bootRu
 
 En PowerShell: `$env:DB_PASSWORD="tu-clave"; $env:RABBIT_PASSWORD="tu-otra-clave"; .\gradlew :app-service:bootRun`.
 
-Keycloak trae tres usuarios ficticios: `ana` y `luis` son clientes, y `operador` registra clientes y abre cuentas. Todos usan la contraseña `DEMO_USERS_PASSWORD`. Para pedir un token (necesita `jq`):
+Keycloak trae tres usuarios ficticios: `ana` y `luis` son clientes, y `operador` registra clientes, abre cuentas, reversa y concilia. Todos usan la contraseña `DEMO_USERS_PASSWORD`. Para pedir un token (necesita `jq`):
 
 ```bash
 TOKEN=$(curl -s http://localhost:8081/realms/corebank/protocol/openid-connect/token \

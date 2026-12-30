@@ -11,6 +11,8 @@ import co.com.corebank360.usecase.customer.RegisterCustomerUseCase;
 import co.com.corebank360.usecase.event.RepublishEventUseCase;
 import co.com.corebank360.usecase.ledger.GetHistoricalBalanceUseCase;
 import co.com.corebank360.usecase.ledger.ListMovementsUseCase;
+import co.com.corebank360.usecase.reconciliation.ReconcileUseCase;
+import co.com.corebank360.usecase.reconciliation.ReviewDifferencesUseCase;
 import co.com.corebank360.usecase.transfer.ExecuteTransferUseCase;
 import co.com.corebank360.usecase.transfer.ReverseTransferUseCase;
 import java.lang.reflect.RecordComponent;
@@ -57,6 +59,10 @@ class OpenApiContractTest {
     @MockitoBean
     private RepublishEventUseCase republishEvent;
     @MockitoBean
+    private ReconcileUseCase reconcile;
+    @MockitoBean
+    private ReviewDifferencesUseCase reviewDifferences;
+    @MockitoBean
     private ReverseTransferUseCase reverseTransfer;
     @MockitoBean
     private GetHistoricalBalanceUseCase getHistoricalBalance;
@@ -94,7 +100,9 @@ class OpenApiContractTest {
                 TransferController.TransferRequest.class, TransferController.TransferResponse.class,
                 StatementController.BalanceResponse.class, StatementController.MovementsResponse.class,
                 StatementController.MovementResponse.class, StatementController.HistoricalBalanceResponse.class,
-                ReversalController.ReversalRequest.class, ReversalController.ReversalResponse.class)) {
+                ReversalController.ReversalRequest.class, ReversalController.ReversalResponse.class,
+                ReconciliationController.ReconciliationResponse.class, ReconciliationController.DifferenceResponse.class,
+                ReconciliationController.ReviewRequest.class)) {
             Set<String> fields = Arrays.stream(body.getRecordComponents()).map(RecordComponent::getName)
                     .collect(Collectors.toSet());
             assertEquals(section(schema(body.getSimpleName()), "properties").keySet(), fields, body.getSimpleName());

@@ -41,7 +41,8 @@ public class SecurityConfig {
                 .authorizeExchange(routes -> routes
                         .pathMatchers(HttpMethod.GET, "/actuator/health/**", "/openapi.yaml").permitAll()
                         // El reverso va primero: también empieza por /transfers, pero es una operación del banco.
-                        .pathMatchers("/api/v1/customers/**", "/api/v1/events/**", "/api/v1/transfers/*/reversals")
+                        .pathMatchers("/api/v1/customers/**", "/api/v1/events/**", "/api/v1/transfers/*/reversals",
+                                "/api/v1/reconciliations", "/api/v1/reconciliation-differences/**")
                         .hasRole("operator")
                         .pathMatchers("/api/v1/transfers/**", "/api/v1/accounts/**").hasRole("customer")
                         .anyExchange().denyAll())

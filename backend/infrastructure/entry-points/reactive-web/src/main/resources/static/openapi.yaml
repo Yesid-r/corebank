@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: CoreBank 360
-  version: 0.2.0
+  version: 0.3.0
   description: >-
     Laboratorio bancario con datos ficticios. Los importes viajan como texto para no perder precisión.
 servers:
@@ -181,6 +181,57 @@ paths:
         '422': {$ref: '#/components/responses/Problem'}
         '500': {$ref: '#/components/responses/Problem'}
         '503': {$ref: '#/components/responses/Busy'}
+  /api/v1/reconciliations:
+    post:
+      operationId: reconcile
+      summary: Compara los saldos con el ledger e informa diferencias (rol operator)
+      description: No corrige nada. También se ejecuta sola cada día.
+      responses:
+        '201':
+          description: Resultado de la comparación
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReconciliationResponse'}
+        '401': {$ref: '#/components/responses/Problem'}
+        '403': {$ref: '#/components/responses/Problem'}
+        '500': {$ref: '#/components/responses/Problem'}
+        '503': {$ref: '#/components/responses/Busy'}
+  /api/v1/reconciliation-differences:
+    get:
+      operationId: listOpenDifferences
+      summary: Lista las diferencias sin revisar (rol operator)
+      responses:
+        '200':
+          description: Diferencias abiertas, de la más antigua a la más nueva
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/DifferenceResponse'}}
+        '401': {$ref: '#/components/responses/Problem'}
+        '403': {$ref: '#/components/responses/Problem'}
+        '500': {$ref: '#/components/responses/Problem'}
+        '503': {$ref: '#/components/responses/Busy'}
+  /api/v1/reconciliation-differences/{differenceId}/review:
+    post:
+      operationId: reviewDifference
+      summary: Registra la explicación de una diferencia (rol operator)
+      parameters:
+        - name: differenceId
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReviewRequest'}
+      responses:
+        '204': {description: Diferencia revisada}
+        '400': {$ref: '#/components/responses/Problem'}
+        '401': {$ref: '#/components/responses/Problem'}
+        '403': {$ref: '#/components/responses/Problem'}
+        '404': {$ref: '#/components/responses/Problem'}
+        '500': {$ref: '#/components/responses/Problem'}
+        '503': {$ref: '#/components/responses/Busy'}
   /api/v1/events/{eventId}/republish:
     post:
       operationId: republishEvent
@@ -320,6 +371,30 @@ components:
         transferId: {type: string, format: uuid}
         status: {type: string, enum: [COMPLETED]}
         createdAt: {type: string, format: date-time}
+    ReconciliationResponse:
+      type: object
+      required: [id, checkedAt, accountsChecked, ledgerBalanced, differences]
+      properties:
+        id: {type: string, format: uuid}
+        checkedAt: {type: string, format: date-time}
+        accountsChecked: {type: integer, format: int64}
+        ledgerBalanced: {type: boolean, description: Si el total de débitos es igual al de créditos}
+        differences:
+          type: array
+          items: {$ref: '#/components/schemas/DifferenceResponse'}
+    DifferenceResponse:
+      type: object
+      required: [id, accountId, operationalBalance, ledgerBalance]
+      properties:
+        id: {type: string, format: uuid}
+        accountId: {type: string, format: uuid}
+        operationalBalance: {type: string}
+        ledgerBalance: {type: string}
+    ReviewRequest:
+      type: object
+      required: [note]
+      properties:
+        note: {type: string, minLength: 1, maxLength: 500}
     MovementsResponse:
       type: object
       required: [movements, nextCursor]
@@ -377,6 +452,8 @@ components:
             - INVALID_REVERSAL
             - TRANSFER_NOT_REVERSIBLE
             - REVERSAL_NEEDS_REVIEW
+            - DIFFERENCE_NOT_FOUND
+            - INVALID_REVIEW
             - INSUFFICIENT_FUNDS
             - ACCOUNT_NOT_OPERATIONAL
         transferId: {type: string, format: uuid, description: Solo si la transferencia quedó rechazada}

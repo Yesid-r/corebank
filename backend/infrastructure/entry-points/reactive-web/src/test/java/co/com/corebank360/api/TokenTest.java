@@ -16,6 +16,8 @@ import co.com.corebank360.usecase.customer.RegisterCustomerUseCase;
 import co.com.corebank360.usecase.event.RepublishEventUseCase;
 import co.com.corebank360.usecase.ledger.GetHistoricalBalanceUseCase;
 import co.com.corebank360.usecase.ledger.ListMovementsUseCase;
+import co.com.corebank360.usecase.reconciliation.ReconcileUseCase;
+import co.com.corebank360.usecase.reconciliation.ReviewDifferencesUseCase;
 import co.com.corebank360.usecase.transfer.ExecuteTransferUseCase;
 import co.com.corebank360.usecase.transfer.ReverseTransferUseCase;
 import com.nimbusds.jose.JOSEException;
@@ -84,6 +86,10 @@ class TokenTest {
     private ListMovementsUseCase listMovements;
     @MockitoBean
     private RepublishEventUseCase republishEvent;
+    @MockitoBean
+    private ReconcileUseCase reconcile;
+    @MockitoBean
+    private ReviewDifferencesUseCase reviewDifferences;
     @MockitoBean
     private ReverseTransferUseCase reverseTransfer;
     @MockitoBean

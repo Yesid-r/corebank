@@ -423,3 +423,25 @@ Cada una responde tres cosas: qué se hizo, por qué, y qué pasaría con la opc
 **Qué:** la consulta histórica bloquea la cuenta un instante, la suelta y entonces suma.
 
 **Por qué:** una transferencia toma su fecha antes del `COMMIT`. En ese intervalo ya tiene fecha pero nadie la ve, y la misma pregunta daría dos respuestas distintas. Esperar a que termine lo evita. La suma se hace sin bloqueo para no detener las transferencias.
+
+## 51. La conciliación avisa, no corrige
+
+**Qué:** si un saldo no coincide con sus asientos, se guarda la diferencia y se avisa. El saldo no se toca.
+
+**Por qué:** la diferencia es el síntoma de un defecto. Si el proceso la corrigiera, el defecto seguiría ahí y nadie se enteraría: se habría borrado la pista.
+
+**La opción obvia:** un `UPDATE` nocturno que iguale el saldo al ledger. Deja todo en verde y esconde el problema.
+
+## 52. Comparar en una sola consulta
+
+**Qué:** el saldo y la suma de los asientos se leen en la misma instrucción SQL.
+
+**Por qué:** en Read Committed, cada instrucción ve una fotografía de la base de datos. Con dos consultas, una transferencia que confirme entre ambas aparecería en una y no en la otra, y se reportaría un error que no existe.
+
+**El costo:** suma el ledger completo. Con pocos datos es rápido; con muchos, un banco parte del último saldo conciliado y suma solo lo nuevo.
+
+## 53. Una diferencia que sigue mañana es la misma
+
+**Qué:** cada cuenta tiene como máximo una diferencia abierta. La siguiente conciliación la actualiza en vez de crear otra.
+
+**Por qué:** con una fila nueva cada día, una sola falla llenaría el reporte y ocultaría las demás. Lo garantiza un índice único parcial, así que tampoco importa si dos copias de la API concilian a la vez.
