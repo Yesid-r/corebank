@@ -14,6 +14,9 @@ import co.com.corebank360.model.ledger.HistoricalBalance;
 import co.com.corebank360.model.ledger.JournalEntryType;
 import co.com.corebank360.model.ledger.Movement;
 import co.com.corebank360.model.ledger.MovementPage;
+import co.com.corebank360.model.reconciliation.Difference;
+import co.com.corebank360.model.reconciliation.Mismatch;
+import co.com.corebank360.model.reconciliation.ReconciliationReport;
 import co.com.corebank360.model.shared.AccountId;
 import co.com.corebank360.model.shared.BusinessException;
 import co.com.corebank360.model.shared.ErrorCode;
@@ -30,6 +33,8 @@ import co.com.corebank360.usecase.customer.RegisterCustomerUseCase;
 import co.com.corebank360.usecase.event.RepublishEventUseCase;
 import co.com.corebank360.usecase.ledger.GetHistoricalBalanceUseCase;
 import co.com.corebank360.usecase.ledger.ListMovementsUseCase;
+import co.com.corebank360.usecase.reconciliation.ReconcileUseCase;
+import co.com.corebank360.usecase.reconciliation.ReviewDifferencesUseCase;
 import co.com.corebank360.usecase.transfer.ExecuteTransferUseCase;
 import co.com.corebank360.usecase.transfer.ReversalCommand;
 import co.com.corebank360.usecase.transfer.ReverseTransferUseCase;
@@ -92,6 +97,10 @@ class ApiTest {
     private ListMovementsUseCase listMovements;
     @MockitoBean
     private RepublishEventUseCase republishEvent;
+    @MockitoBean
+    private ReconcileUseCase reconcile;
+    @MockitoBean
+    private ReviewDifferencesUseCase reviewDifferences;
     @MockitoBean
     private ReverseTransferUseCase reverseTransfer;
     @MockitoBean
@@ -156,6 +165,23 @@ class ApiTest {
         client.mutateWith(mockJwt().jwt(jwt -> jwt.subject("ana")).authorities(new SimpleGrantedAuthority("ROLE_customer")))
                 .get().uri("/api/v1/accounts/{id}/historical-balance?effectiveAt={at}", SOURCE.value(), NOW).exchange()
                 .expectStatus().isOk().expectBody().jsonPath("$.balance").isEqualTo("-5.00");
+    }
+
+    @Test
+    void theReconciliationReportShowsBothBalances() {
+        var difference = new Difference(UuidV7.next(), new Mismatch(SOURCE, new java.math.BigDecimal("101.00"),
+                new java.math.BigDecimal("100.00")));
+        when(reconcile.reconcile()).thenReturn(Mono.just(
+                new ReconciliationReport(UuidV7.next(), NOW, 7, true, List.of(difference))));
+
+        var customer = client.mutateWith(mockJwt().authorities(new SimpleGrantedAuthority("ROLE_customer")));
+        customer.post().uri("/api/v1/reconciliations").exchange().expectStatus().isForbidden();
+        customer.get().uri("/api/v1/reconciliation-differences").exchange().expectStatus().isForbidden();
+        client.mutateWith(mockJwt().authorities(new SimpleGrantedAuthority("ROLE_operator")))
+                .post().uri("/api/v1/reconciliations").exchange().expectStatus().isCreated().expectBody()
+                .jsonPath("$.ledgerBalanced").isEqualTo(true)
+                .jsonPath("$.differences[0].operationalBalance").isEqualTo("101.00")
+                .jsonPath("$.differences[0].ledgerBalance").isEqualTo("100.00");
     }
 
     private WebTestClient.ResponseSpec republishAs(String role, java.util.UUID event) {

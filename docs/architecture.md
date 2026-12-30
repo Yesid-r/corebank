@@ -38,10 +38,10 @@ Son paquetes dentro de `model` y `usecase`.
 | accounts | Bloquear cuentas, debitar, acreditar | customers |
 | ledger | Registrar asiento, saldo histórico | |
 | transfers | Ejecutar y consultar transferencias | customers, accounts, ledger, events |
-| reconciliation | Reporte de diferencias | accounts, ledger |
+| reconciliation | Reporte y revisión de diferencias | Solo tablas de accounts y ledger, por SQL |
 | events | Guardar y publicar eventos de Outbox | |
 
-Una prueba propia de ArchUnit comprobará estos límites. La conciliación es la única excepción: su adaptador lee ambos lados en una consulta SQL para trabajar sobre una sola fotografía de los datos.
+Una prueba propia de ArchUnit comprueba estos límites. La conciliación es la única excepción: su adaptador lee ambos lados en una consulta SQL para trabajar sobre una sola fotografía de los datos.
 
 ## Secuencia de una transferencia
 

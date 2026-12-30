@@ -17,7 +17,7 @@ Cada regla dice quién la hace cumplir. "Base de datos" significa que la regla s
 | RN-07 | La misma clave de idempotencia con la misma solicitud devuelve el resultado original. Con una solicitud distinta se rechaza. | Clave primaria `(customer_id, idem_key)` | 20 solicitudes simultáneas con la misma clave producen un solo asiento |
 | RN-08 | Saldos, asiento, transferencia, registro de idempotencia y evento Outbox se confirman en una sola transacción. | `UnitOfWork` | Un fallo inyectado en cada paso no deja rastro |
 | RN-09 | Cada asiento tiene `effective_at` (cuándo aplica) y `recorded_at` (cuándo lo supo el sistema). | `JournalEntry` | Un ajuste retroactivo cambia el saldo efectivo, pero no lo que se sabía antes |
-| RN-10 | La conciliación informa diferencias. Nunca corrige por sí sola. | `ReconcileAccount` | Una diferencia sembrada aparece en el reporte y el saldo no cambia |
+| RN-10 | La conciliación informa diferencias. Nunca corrige por sí sola. | `ReconcileUseCase` | Una diferencia sembrada aparece en el reporte y el saldo no cambia |
 | RN-11 | Todo saldo nace de un asiento. No existe saldo inicial fuera del ledger. | `OpenAccount` | Reconstruir el saldo desde cero coincide con el operativo |
 
 ## Preguntas que estaban abiertas
@@ -72,7 +72,9 @@ K debe ser anterior a cualquier transacción que siga abierta. De lo contrario, 
 
 - Compara, en una sola consulta, el saldo operativo con el calculado desde el ledger. Con dos consultas separadas, una transferencia intermedia crearía una diferencia falsa.
 - También comprueba que el total de débitos del ledger sea igual al de créditos.
-- Se ejecuta a diario y bajo demanda. Cada diferencia queda en estado `OPEN` hasta que una persona la revise, y la corrección es un asiento nuevo.
+- Se ejecuta a diario, a las 2 a. m. de Bogotá, y cuando el rol `operator` la pide.
+- Cada diferencia queda en estado `OPEN` hasta que una persona escriba su explicación, aunque el saldo vuelva a coincidir. Si después de revisarla sigue ahí, se abre otra.
+- Revisar solo registra la explicación. Una explicación vacía o de más de 500 caracteres responde 400 `INVALID_REVIEW`; una diferencia que no está abierta, 404 `DIFFERENCE_NOT_FOUND`.
 
 ## Resultados de una transferencia
 
