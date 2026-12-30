@@ -9,7 +9,6 @@ import co.com.corebank360.model.shared.BusinessException;
 import co.com.corebank360.model.shared.ErrorCode;
 import co.com.corebank360.model.shared.gateways.UnitOfWork;
 import co.com.corebank360.usecase.shared.AccountOwnership;
-import java.time.Clock;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.stream.Stream;
@@ -21,27 +20,30 @@ public class GetHistoricalBalanceUseCase {
     private final AccountOwnership ownership;
     private final AccountRepository accounts;
     private final LedgerRepository ledger;
-    private final Clock clock;
 
     public GetHistoricalBalanceUseCase(UnitOfWork unitOfWork, CustomerRepository customers, AccountRepository accounts,
-                                       LedgerRepository ledger, Clock clock) {
+                                       LedgerRepository ledger) {
         this.unitOfWork = unitOfWork;
         this.ownership = new AccountOwnership(customers, accounts);
         this.accounts = accounts;
         this.ledger = ledger;
-        this.clock = clock;
     }
 
     public Mono<HistoricalBalance> get(String identitySubject, AccountId account, Optional<Instant> effectiveAt,
                                        Optional<Instant> knownAt) {
-        Instant now = clock.instant();
-        if (Stream.of(effectiveAt, knownAt).flatMap(Optional::stream).anyMatch(date -> date.isAfter(now))) {
-            return Mono.error(() -> new BusinessException(ErrorCode.INVALID_QUERY, "La fecha no puede ser futura"));
-        }
         return ownership.requireOwner(identitySubject, account,
                         () -> new BusinessException(ErrorCode.ACCOUNT_NOT_FOUND, "La cuenta no existe"))
+                .then(Mono.defer(() -> rejectTheFuture(account, effectiveAt, knownAt)))
                 .then(Mono.defer(() -> waitForOngoingOperations(account)))
                 .then(Mono.defer(() -> ledger.balanceAt(account, effectiveAt, knownAt)));
+    }
+
+    private Mono<Void> rejectTheFuture(AccountId account, Optional<Instant> effectiveAt, Optional<Instant> knownAt) {
+        return ledger.now(account)
+                .filter(now -> Stream.of(effectiveAt, knownAt).flatMap(Optional::stream)
+                        .anyMatch(date -> date.isAfter(now)))
+                .flatMap(_ -> Mono.error(() -> new BusinessException(ErrorCode.INVALID_QUERY,
+                        "La fecha no puede ser futura")));
     }
 
     // Una transferencia en curso ya tiene fecha pero todavía no se ve. Sin esperarla, la misma pregunta podría dar

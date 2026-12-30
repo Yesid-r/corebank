@@ -6,6 +6,7 @@ import co.com.corebank360.model.account.gateways.AccountRepository;
 import co.com.corebank360.model.event.TransferReversed;
 import co.com.corebank360.model.event.gateways.OutboxRepository;
 import co.com.corebank360.model.ledger.JournalEntry;
+import co.com.corebank360.model.ledger.RecordedEntry;
 import co.com.corebank360.model.ledger.gateways.LedgerRepository;
 import co.com.corebank360.model.shared.BusinessException;
 import co.com.corebank360.model.shared.ErrorCode;
@@ -19,6 +20,8 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
 import reactor.core.publisher.Mono;
 
 /**
@@ -51,47 +54,62 @@ public class ReverseTransferUseCase {
     public Mono<Reversal> reverse(ReversalCommand command) {
         return unitOfWork.execute(() -> transfers.findById(command.transfer())
                 .switchIfEmpty(fail(ErrorCode.TRANSFER_NOT_FOUND, "La transferencia no existe"))
-                .flatMap(transfer -> checkIsReversible(transfer, command))
-                .flatMap(transfer -> reverseOnce(transfer, command)));
+                .flatMap(this::checkIsReversible)
+                .flatMap(transfer -> ledger.entryOf(transfer.id())
+                        .flatMap(original -> effectiveDate(transfer, original, command)
+                                .flatMap(date -> reverseOnce(transfer, original.id(), date, command)))));
     }
 
-    private Mono<Transfer> checkIsReversible(Transfer transfer, ReversalCommand command) {
+    private Mono<Transfer> checkIsReversible(Transfer transfer) {
         if (!transfer.isCompleted()) {
             return fail(ErrorCode.TRANSFER_NOT_REVERSIBLE, "Una transferencia rechazada no movió dinero");
         }
-        boolean validDate = command.effectiveAt()
-                .map(date -> !date.isBefore(transfer.createdAt()) && !date.isAfter(clock.instant()))
-                .orElse(true);
-        return validDate ? Mono.just(transfer) : fail(ErrorCode.INVALID_REVERSAL,
-                "La fecha debe estar entre la de la transferencia y ahora");
+        return Mono.just(transfer);
+    }
+
+    // El dinero no puede volver antes de haber salido, ni en el futuro. Las dos fechas límite son del ledger: la persona
+    // las ve en el extracto. La de la transferencia la puso la aplicación y puede diferir en unos milisegundos.
+    private Mono<Optional<Instant>> effectiveDate(Transfer transfer, RecordedEntry original, ReversalCommand command) {
+        TransferOrder order = transfer.order();
+        return Mono.justOrEmpty(command.effectiveAt())
+                .flatMap(date -> ledger.now(order.source(), order.destination())
+                        .filter(now -> !date.isAfter(now)
+                                && !(date.isBefore(original.effectiveAt()) && date.isBefore(transfer.createdAt())))
+                        .switchIfEmpty(fail(ErrorCode.INVALID_REVERSAL,
+                                "La fecha debe estar entre la de la transferencia y ahora"))
+                        .map(_ -> Optional.of(date.isBefore(original.effectiveAt()) ? original.effectiveAt() : date)))
+                .defaultIfEmpty(Optional.empty());
     }
 
     // Se busca el reverso anterior con las cuentas ya bloqueadas. Antes, dos solicitudes a la vez verían que no existe.
-    private Mono<Reversal> reverseOnce(Transfer transfer, ReversalCommand command) {
+    private Mono<Reversal> reverseOnce(Transfer transfer, UUID original, Optional<Instant> date,
+                                       ReversalCommand command) {
         TransferOrder order = transfer.order();
         return accounts.lock(order.source(), order.destination())
                 .collectList()
                 .flatMap(locked -> reversals.findCompleted(transfer.id())
-                        .switchIfEmpty(Mono.defer(() -> returnMoney(transfer, command, locked))));
+                        .switchIfEmpty(Mono.defer(() -> returnMoney(transfer, original, date, command, locked))));
     }
 
-    private Mono<Reversal> returnMoney(Transfer transfer, ReversalCommand command, List<Account> locked) {
+    private Mono<Reversal> returnMoney(Transfer transfer, UUID original, Optional<Instant> date, ReversalCommand command,
+                                       List<Account> locked) {
         TransferOrder order = transfer.order();
         if (locked.stream().anyMatch(account -> account.status() == AccountStatus.CLOSED)) {
             return leaveForReview(command);
         }
         return accounts.debitIfSufficient(order.destination(), order.amount())
-                .flatMap(debited -> debited ? creditAndRecord(transfer, command) : leaveForReview(command));
+                .flatMap(debited -> debited ? creditAndRecord(transfer, original, date, command)
+                        : leaveForReview(command));
     }
 
-    private Mono<Reversal> creditAndRecord(Transfer transfer, ReversalCommand command) {
+    private Mono<Reversal> creditAndRecord(Transfer transfer, UUID original, Optional<Instant> date,
+                                           ReversalCommand command) {
         TransferOrder order = transfer.order();
         Reversal reversal = Reversal.completed(transfer.id(), command.reason(), command.requestedBy(), now());
         var event = TransferReversed.of(transfer.id(), reversal.id(), order.amount(), reversal.createdAt());
+        var entry = JournalEntry.reversal(original, order.source(), order.destination(), order.amount(), date);
         return accounts.credit(order.source(), order.amount())
-                .then(ledger.entryOf(transfer.id()))
-                .flatMap(original -> ledger.append(JournalEntry.reversal(original, order.source(), order.destination(),
-                        order.amount(), command.effectiveAt())))
+                .then(ledger.append(entry))
                 .then(reversals.save(reversal))
                 .then(outbox.save(event))
                 .thenReturn(reversal);
