@@ -456,6 +456,8 @@ Cada una responde tres cosas: qué se hizo, por qué, y qué pasaría con la opc
 
 **La opción obvia:** un pool más grande. Se probó con el doble y la misma cuenta lo llenó.
 
+**El detalle que importa:** se pasa por orden de llegada, con una fila por cada cuenta llena. Si cada transferencia reintentara por su cuenta, alguna podría perder siempre.
+
 ## 55. Preguntar de forma que el índice sirva
 
 **Qué:** el extracto busca la cuenta contable con una subconsulta y no con un `JOIN`.

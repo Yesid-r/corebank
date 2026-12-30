@@ -15,7 +15,7 @@ La causa fue que las transferencias en espera ocupaban todas las conexiones a la
 | Cuentas normales | Mediana | p95 | p99 |
 |---|---|---|---|
 | Antes del arreglo | 2.412 ms | 2.732 ms | 2.850 ms |
-| Después del arreglo | 15 ms | 41 ms | 70 ms |
+| Después del arreglo | 12 ms | 30 ms | 40 ms |
 
 ## Línea de tiempo
 
@@ -55,7 +55,17 @@ PostgreSQL atiende una cuenta de una en una, y eso es correcto: protege el saldo
 
 Es como un banco con 15 cajas: antes, quienes esperaban la misma firma ocupaban las 15. Ahora ocupan 4.
 
-**El costo:** la cuenta muy activa completa menos, de 171 a 132 por segundo, y parte de sus solicitudes recibe 503. Se prefiere que lo pague quien causa el exceso y no todos.
+**El costo:** quien usa la cuenta muy activa sigue esperando, unos 2,7 segundos en esta prueba, y la cuenta completa cerca de 160 transferencias por segundo en vez de 171. Se prefiere que espere quien causa el exceso y no todos.
+
+## Dos intentos que no quedaron bien
+
+El arreglo tardó tres versiones. Las dos primeras pasaban por buenas hasta que se probaron mejor:
+
+1. **Reintentar cada 20 ms hasta tener turno.** Quien llegaba tarde podía adelantarse a quien llevaba segundos esperando, y algunas transferencias nunca pasaban. Se vio con 200 transferencias cruzadas en un computador ocupado.
+2. **Una sola fila, sin que nadie se adelante.** Era justo, pero quien esperaba para pagarle a la cuenta ocupada también detenía sus otras transferencias. Las cuentas normales volvieron a esperar 2.230 ms, casi lo mismo que en el incidente.
+3. **Una fila por cada cuenta llena.** Se respeta el orden de llegada solo donde hay fila. Es la que quedó.
+
+La lección: un límite necesita también decidir **en qué orden** pasan los que esperan, y cada cambio se mide de nuevo con la misma carga.
 
 **Lo que falta:** el límite es por copia de la API. Con cuatro copias, una cuenta ocuparía hasta 16 conexiones en total, 4 en cada una. Los reversos no pasan por este límite porque los hace un operador, de uno en uno.
 
