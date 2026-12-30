@@ -30,7 +30,7 @@ Métricas del pool de conexiones, una muestra cada 5 segundos:
 
 ## Diagnóstico
 
-1. **¿Falta procesador?** No: quedaba cerca de la mitad libre.
+1. **¿Falta procesador?** No es lo que frena: en las pruebas con una sola cuenta activa quedó libre entre el 22 % y el 55 %.
 2. **¿Faltan conexiones?** Sí: las 15 ocupadas y más de 400 solicitudes en fila.
 3. **¿Qué hacen esas conexiones?** Casi nada. En `pg_stat_activity`, casi todas esperaban el bloqueo de la misma fila:
 
