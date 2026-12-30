@@ -56,6 +56,6 @@ El código completo está en `ReactiveUnitOfWork`.
 
 - Las migraciones con Flyway usan JDBC, que es bloqueante. Se ejecutan en un contenedor aparte antes de iniciar la API. Así la API no lleva JDBC y su usuario de base de datos no puede cambiar el esquema.
 - Las pruebas usan `StepVerifier` y Testcontainers.
-- k6 medirá el efecto real. Hasta entonces no se afirma que sea más rápido que MVC.
+- La [prueba de carga](../carga.md) muestra que el límite está en el procesador y en el bloqueo de cada cuenta, no en los hilos. No se comparó con MVC, así que no se afirma que WebFlux sea más rápido.
 
 **Se revisa si** aparece una dependencia que solo existe en versión bloqueante.

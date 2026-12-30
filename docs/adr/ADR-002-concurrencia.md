@@ -56,7 +56,7 @@ Experimento previo al código, en PostgreSQL 16.16 y con saldo inicial de 100 po
 - El orden elimina los deadlocks entre transferencias, pero se conserva el reintento por si aparecen en otros caminos.
 - El estado del **cliente** se lee sin bloqueo: bloquearlo afecta a las transferencias que comiencen después.
 
-**Se revisa si** k6 muestra esperas largas en cuentas muy activas.
+**Medido con k6:** una sola cuenta atiende unas 190 transferencias por segundo en el equipo de prueba ([resultados](../carga.md)). Alcanza para una persona. Se revisa si una cuenta se acerca a ese ritmo.
 
 ## Fuentes
 

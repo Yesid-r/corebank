@@ -84,6 +84,7 @@ Inicia la API con `SPRING_PROFILES_ACTIVE=telemetry` y abre http://localhost:300
 | `backend/infrastructure/driven-adapters` | Adaptadores de salida; aquí está el SQL |
 | `database/migrations` | Esquema y permisos |
 | `identity` | Realm de ejemplo de Keycloak |
+| `load` | Prueba de carga; resultados en `docs/carga.md` |
 | `docs/adr` | Decisiones grandes |
 | `docs/decisiones.md` | Decisiones pequeñas, explicadas para un junior |
 | `docs/diagramas` | Vistas 4+1 para draw.io |
