@@ -21,6 +21,7 @@ import co.com.corebank360.model.account.gateways.AccountRepository;
 import co.com.corebank360.model.event.TransferReversed;
 import co.com.corebank360.model.event.gateways.OutboxRepository;
 import co.com.corebank360.model.ledger.LedgerLine;
+import co.com.corebank360.model.ledger.RecordedEntry;
 import co.com.corebank360.model.ledger.gateways.LedgerRepository;
 import co.com.corebank360.model.shared.AccountId;
 import co.com.corebank360.model.shared.BusinessException;
@@ -53,6 +54,9 @@ import reactor.test.publisher.PublisherProbe;
 class ReverseTransferUseCaseTest {
     private static final Instant SENT = Instant.parse("2026-12-29T10:00:00Z");
     private static final Instant NOW = Instant.parse("2026-12-30T10:15:30.123456789Z");
+    // El reloj de PostgreSQL va adelantado respecto al de la aplicación.
+    private static final Instant RECORDED = SENT.plusMillis(90);
+    private static final Instant LEDGER_NOW = Instant.parse("2026-12-30T10:15:30.213456Z");
     private static final Account SOURCE = account(AccountStatus.ACTIVE);
     private static final Account DESTINATION = account(AccountStatus.BLOCKED);
     private static final TransferOrder ORDER = new TransferOrder(SOURCE.id(), DESTINATION.id(), Money.cop("80"));
@@ -84,7 +88,8 @@ class ReverseTransferUseCaseTest {
         when(reversals.findCompleted(TRANSFER.id())).thenReturn(Mono.empty());
         when(accounts.debitIfSufficient(DESTINATION.id(), ORDER.amount())).thenReturn(Mono.just(true));
         when(accounts.credit(SOURCE.id(), ORDER.amount())).thenReturn(credited.mono());
-        when(ledger.entryOf(TRANSFER.id())).thenReturn(Mono.just(ORIGINAL_ENTRY));
+        when(ledger.entryOf(TRANSFER.id())).thenReturn(Mono.just(new RecordedEntry(ORIGINAL_ENTRY, RECORDED)));
+        when(ledger.now(SOURCE.id(), DESTINATION.id())).thenReturn(Mono.just(LEDGER_NOW));
         when(ledger.append(any())).thenReturn(recorded.mono());
         when(reversals.save(any())).thenReturn(saved.mono());
         when(outbox.save(any())).thenReturn(announced.mono());
@@ -92,7 +97,7 @@ class ReverseTransferUseCaseTest {
 
     @Test
     void returnsTheMoneyWithAnOppositeEntry() {
-        Reversal reversal = reverse(Optional.of(SENT));
+        Reversal reversal = reverse(Optional.of(RECORDED.plusMillis(1)));
 
         assertTrue(reversal.isCompleted());
         assertEquals(Instant.parse("2026-12-30T10:15:30.123456Z"), reversal.createdAt());
@@ -100,7 +105,7 @@ class ReverseTransferUseCaseTest {
             step.assertWasSubscribed();
         }
         verify(ledger).append(argThat(entry -> entry.reverses().equals(Optional.of(ORIGINAL_ENTRY))
-                && entry.effectiveAt().equals(Optional.of(SENT))
+                && entry.effectiveAt().equals(Optional.of(RECORDED.plusMillis(1)))
                 && entry.lines().equals(List.of(LedgerLine.debit(DESTINATION.id(), ORDER.amount()),
                         LedgerLine.credit(SOURCE.id(), ORDER.amount())))));
         verify(outbox).save(argThat(event -> event instanceof TransferReversed reversed
@@ -154,8 +159,23 @@ class ReverseTransferUseCaseTest {
     @Test
     void theDateGoesFromTheTransferUntilNow() {
         assertFails(ErrorCode.INVALID_REVERSAL, Optional.of(SENT.minusNanos(1000)));
-        assertFails(ErrorCode.INVALID_REVERSAL, Optional.of(NOW.plusNanos(1000)));
-        assertTrue(reverse(Optional.of(NOW)).isCompleted());
+        assertFails(ErrorCode.INVALID_REVERSAL, Optional.of(LEDGER_NOW.plusNanos(1000)));
+        assertTrue(reverse(Optional.of(LEDGER_NOW)).isCompleted());
+    }
+
+    @Test
+    void theDateOfTheTransferNeverPutsTheReversalBeforeItsEntry() {
+        assertTrue(reverse(Optional.of(SENT)).isCompleted());
+        verify(ledger).append(argThat(entry -> entry.effectiveAt().equals(Optional.of(RECORDED))));
+    }
+
+    @Test
+    void theDateOfTheEntryIsValidEvenIfTheApplicationClockIsAhead() {
+        Instant earlier = SENT.minusMillis(90);
+        when(ledger.entryOf(TRANSFER.id())).thenReturn(Mono.just(new RecordedEntry(ORIGINAL_ENTRY, earlier)));
+
+        assertTrue(reverse(Optional.of(earlier)).isCompleted());
+        verify(ledger).append(argThat(entry -> entry.effectiveAt().equals(Optional.of(earlier))));
     }
 
     @ParameterizedTest

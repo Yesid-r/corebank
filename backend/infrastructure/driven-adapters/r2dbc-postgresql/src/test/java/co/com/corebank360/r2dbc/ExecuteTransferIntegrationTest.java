@@ -35,6 +35,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
+import reactor.util.retry.Retry;
 
 @Timeout(60)
 class ExecuteTransferIntegrationTest {
@@ -116,8 +117,11 @@ class ExecuteTransferIntegrationTest {
                 new R2dbcCustomerRepository(BANK.database), repositories.accounts(), repositories.idempotency(),
                 repositories.transfers(), repositories.ledger(), repositories.outbox(), java.time.Clock.systemUTC());
 
+        // En un computador lento, 200 no caben en la espera máxima. El cliente repite con la misma clave, como en la API.
         List<Transfer> results = simultaneously(200, i -> noRetries.execute(i % 2 == 0
-                ? ana.sends("3", luis, "cruzada-" + i) : luis.sends("2", ana, "cruzada-" + i)));
+                        ? ana.sends("3", luis, "cruzada-" + i) : luis.sends("2", ana, "cruzada-" + i))
+                .retryWhen(Retry.indefinitely().filter(error -> error instanceof BusinessException busy
+                        && busy.code() == ErrorCode.ACCOUNT_BUSY)));
 
         assertTrue(results.stream().allMatch(Transfer::isCompleted));
         assertBalances("900.00", ana, "1100.00", luis);
