@@ -60,6 +60,7 @@ public class R2dbcLedgerRepository implements LedgerRepository {
     /**
      * Pagina por el identificador de la línea, no por la fecha. En una misma cuenta ese orden es el de confirmación:
      * quien escribe tiene la cuenta bloqueada (ADR-002), así que nunca aparece después una línea con un número menor.
+     * La cuenta se busca en una subconsulta: con un JOIN, PostgreSQL leía y ordenaba toda la historia para dar una página.
      */
     @Override
     public Flux<Movement> movements(AccountId account, Optional<UUID> after, int limit) {
@@ -67,10 +68,12 @@ public class R2dbcLedgerRepository implements LedgerRepository {
                 .flatMapMany(position -> database.sql("""
                                 SELECT j.journal_entry_id, j.type, l.side, l.amount, a.currency, j.transfer_id,
                                        j.effective_at, j.recorded_at
-                                FROM ledger_account a
-                                JOIN ledger_entry l USING (ledger_account_id)
+                                FROM ledger_entry l
+                                JOIN ledger_account a USING (ledger_account_id)
                                 JOIN journal_entry j USING (journal_entry_id)
-                                WHERE a.account_id = :account AND l.ledger_entry_id < :position
+                                WHERE l.ledger_account_id = (SELECT ledger_account_id FROM ledger_account
+                                                             WHERE account_id = :account)
+                                    AND l.ledger_entry_id < :position
                                 ORDER BY l.ledger_entry_id DESC
                                 LIMIT :limit
                                 """)

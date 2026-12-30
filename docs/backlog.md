@@ -32,7 +32,7 @@ Una historia está hecha cuando sus criterios tienen una prueba automática, las
 | CB-012 | Saldo histórico y reversos | P1 | 008 | 10 | hecho |
 | CB-013 | Conciliación | P1 | 004 | 10 | hecho |
 | CB-014 | Pruebas de carga con k6 | P1 | 007 | 7 | hecho |
-| CB-015 | Análisis de consultas con EXPLAIN | P1 | 014 | | pendiente |
+| CB-015 | Análisis de consultas con EXPLAIN | P1 | 014 | | hecho |
 | CB-016 | Incidente simulado y postmortem | P1 | 014 | | pendiente |
 | CB-017 | Interfaz mínima en Angular | P2 | 007, 008 | | pendiente |
 | CB-018 | Ejemplos junior para los videos | P2 | 004 | todos | pendiente |
