@@ -44,7 +44,7 @@ public class SecurityConfig {
                         .pathMatchers("/api/v1/customers/**", "/api/v1/events/**", "/api/v1/transfers/*/reversals",
                                 "/api/v1/reconciliations", "/api/v1/reconciliation-differences/**")
                         .hasRole("operator")
-                        .pathMatchers("/api/v1/transfers/**", "/api/v1/accounts/**").hasRole("customer")
+                        .pathMatchers("/api/v1/transfers/**", "/api/v1/accounts/**", "/api/v1/recipients/*").hasRole("customer")
                         .anyExchange().denyAll())
                 .oauth2ResourceServer(server -> server
                         .authenticationEntryPoint(unauthenticated)

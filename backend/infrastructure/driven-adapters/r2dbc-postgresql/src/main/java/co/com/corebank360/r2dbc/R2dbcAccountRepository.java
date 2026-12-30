@@ -4,8 +4,10 @@ import co.com.corebank360.model.account.Account;
 import co.com.corebank360.model.account.AccountNumber;
 import co.com.corebank360.model.account.AccountNumberTakenException;
 import co.com.corebank360.model.account.AccountStatus;
+import co.com.corebank360.model.account.AccountSummary;
 import co.com.corebank360.model.account.AccountType;
 import co.com.corebank360.model.account.Balance;
+import co.com.corebank360.model.account.Recipient;
 import co.com.corebank360.model.account.gateways.AccountRepository;
 import co.com.corebank360.model.shared.AccountId;
 import co.com.corebank360.model.shared.BusinessException;
@@ -53,6 +55,39 @@ public class R2dbcAccountRepository implements AccountRepository {
                 .bind("id", id.value())
                 .map(row -> new Balance(id, new Money(row.get("balance", BigDecimal.class),
                         Currency.getInstance(row.get("currency", String.class))), row.get("updated_at", Instant.class)))
+                .one();
+    }
+
+    @Override
+    public Flux<AccountSummary> findByCustomer(CustomerId customer) {
+        return database.sql("""
+                        SELECT a.account_id, a.customer_id, a.account_number, a.type, a.currency, a.status, a.created_at,
+                               b.balance
+                        FROM account a
+                        JOIN account_balance b USING (account_id)
+                        WHERE a.customer_id = :customer
+                        ORDER BY a.account_id
+                        """)
+                .bind("customer", customer.value())
+                .map(row -> {
+                    Account account = toAccount(row);
+                    return new AccountSummary(account,
+                            new Money(row.get("balance", BigDecimal.class), account.currency()));
+                })
+                .all();
+    }
+
+    @Override
+    public Mono<Recipient> findRecipient(AccountNumber number) {
+        return database.sql("""
+                        SELECT a.account_id, c.full_name
+                        FROM account a
+                        JOIN customer c USING (customer_id)
+                        WHERE a.account_number = :number
+                        """)
+                .bind("number", number.value())
+                .map(row -> Recipient.of(new AccountId(row.get("account_id", UUID.class)),
+                        row.get("full_name", String.class)))
                 .one();
     }
 
