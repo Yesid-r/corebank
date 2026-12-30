@@ -36,7 +36,7 @@ Una historia está hecha cuando sus criterios tienen una prueba automática, las
 | CB-016 | Incidente simulado y postmortem | P1 | 014 | | hecho |
 | CB-017 | Interfaz mínima en Angular | P2 | 007, 008 | | hecho |
 | CB-018 | Ejemplos junior para los videos | P2 | 004 | todos | hecho |
-| CB-019 | Demostración y sustentación | P2 | 016 | | siguiente |
+| CB-019 | Demostración y sustentación | P2 | 016 | | hecho |
 | CB-020 | Consulta de documentación con Spring AI, solo lectura | | 019 | | opcional |
 
 ## Criterios de aceptación
