@@ -445,3 +445,17 @@ Cada una responde tres cosas: qué se hizo, por qué, y qué pasaría con la opc
 **Qué:** cada cuenta tiene como máximo una diferencia abierta. La siguiente conciliación la actualiza en vez de crear otra.
 
 **Por qué:** con una fila nueva cada día, una sola falla llenaría el reporte y ocultaría las demás. Lo garantiza un índice único parcial, así que tampoco importa si dos copias de la API concilian a la vez.
+
+## 54. Hacer fila fuera de la base de datos
+
+**Qué:** cada cuenta puede tener hasta 4 transferencias en curso. Las demás esperan antes de pedir una conexión.
+
+**Por qué:** una cuenta muy activa ocupaba todas las conexiones y frenaba a clientes que no tenían nada que ver. La historia completa está en el [incidente 001](incidentes/001-cuenta-muy-activa.md).
+
+**La opción obvia:** un pool más grande. Se probó con el doble y la misma cuenta lo llenó.
+
+## 55. Preguntar de forma que el índice sirva
+
+**Qué:** el extracto busca la cuenta contable con una subconsulta y no con un `JOIN`.
+
+**Por qué:** con el `JOIN`, PostgreSQL no sabía que era una sola cuenta y ordenaba toda la historia para dar 20 filas. Pasó de 145 a 0,15 ms sin agregar ningún índice. Las [mediciones](consultas.md) explican cómo leer el plan.

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: CoreBank 360
-  version: 0.3.0
+  version: 0.4.0
   description: >-
     Laboratorio bancario con datos ficticios. Los importes viajan como texto para no perder precisión.
 servers:

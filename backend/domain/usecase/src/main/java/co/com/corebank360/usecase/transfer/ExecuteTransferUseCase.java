@@ -35,6 +35,7 @@ import reactor.core.publisher.Mono;
 public class ExecuteTransferUseCase {
     private static final int ACCOUNTS_IN_A_TRANSFER = 2;
 
+    private final AccountTurns turns = new AccountTurns();
     private final UnitOfWork unitOfWork;
     private final AccountOwnership ownership;
     private final AccountRepository accounts;
@@ -58,8 +59,9 @@ public class ExecuteTransferUseCase {
     }
 
     public Mono<Transfer> execute(TransferCommand command) {
-        return unitOfWork.execute(() -> authorize(command)
-                .flatMap(customer -> executeOnce(customer.id(), command.key(), command.order())));
+        TransferOrder order = command.order();
+        return turns.run(order.source(), order.destination(), () -> unitOfWork.execute(() -> authorize(command)
+                .flatMap(customer -> executeOnce(customer.id(), command.key(), order))));
     }
 
     private Mono<Customer> authorize(TransferCommand command) {
