@@ -3,6 +3,7 @@ package co.com.corebank360.model.ledger.gateways;
 import co.com.corebank360.model.ledger.HistoricalBalance;
 import co.com.corebank360.model.ledger.JournalEntry;
 import co.com.corebank360.model.ledger.Movement;
+import co.com.corebank360.model.ledger.RecordedEntry;
 import co.com.corebank360.model.shared.AccountId;
 import co.com.corebank360.model.shared.TransferId;
 import java.time.Instant;
@@ -26,7 +27,13 @@ public interface LedgerRepository {
     Flux<Movement> movements(AccountId account, Optional<UUID> after, int limit);
 
     /** El asiento que registró la transferencia. */
-    Mono<UUID> entryOf(TransferId transfer);
+    Mono<RecordedEntry> entryOf(TransferId transfer);
+
+    /**
+     * La hora con la que se fecharía ahora un asiento de estas cuentas. Una fecha que viene de fuera se compara con
+     * esta y no con el reloj de la aplicación: son dos relojes y nunca marcan exactamente lo mismo.
+     */
+    Mono<Instant> now(AccountId... accounts);
 
     /**
      * El saldo que aplicaba en {@code effectiveAt}, según lo que el banco sabía en {@code knownAt} (RN-09). Sin una

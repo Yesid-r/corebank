@@ -3,8 +3,10 @@ package co.com.corebank360.usecase.ledger;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import co.com.corebank360.model.account.Account;
@@ -25,9 +27,7 @@ import co.com.corebank360.model.shared.ErrorCode;
 import co.com.corebank360.model.shared.Money;
 import co.com.corebank360.model.shared.gateways.UnitOfWork;
 import java.math.BigDecimal;
-import java.time.Clock;
 import java.time.Instant;
-import java.time.ZoneOffset;
 import java.util.Optional;
 import java.util.function.Supplier;
 import org.junit.jupiter.api.BeforeEach;
@@ -54,7 +54,7 @@ class GetHistoricalBalanceUseCaseTest {
         }
     };
     private final GetHistoricalBalanceUseCase useCase = new GetHistoricalBalanceUseCase(unitOfWork, customers, accounts,
-            ledger, Clock.fixed(NOW, ZoneOffset.UTC));
+            ledger);
 
     @BeforeEach
     void anaHasAnAccount() {
@@ -62,6 +62,7 @@ class GetHistoricalBalanceUseCaseTest {
                 new DocumentNumber("CC", "1000001"), "Ana Ficticia", "ana@example.com", CustomerStatus.ACTIVE)));
         when(customers.findByIdentitySubject("luis")).thenReturn(Mono.empty());
         when(accounts.findById(ACCOUNT.id())).thenReturn(Mono.just(ACCOUNT));
+        when(ledger.now(ACCOUNT.id())).thenReturn(Mono.just(NOW));
     }
 
     @Test
@@ -91,6 +92,6 @@ class GetHistoricalBalanceUseCaseTest {
         var error = assertThrows(BusinessException.class,
                 useCase.get(subject, ACCOUNT.id(), effectiveAt, knownAt)::block);
         assertEquals(code, error.code());
-        verifyNoInteractions(ledger);
+        verify(ledger, never()).balanceAt(any(), any(), any());
     }
 }

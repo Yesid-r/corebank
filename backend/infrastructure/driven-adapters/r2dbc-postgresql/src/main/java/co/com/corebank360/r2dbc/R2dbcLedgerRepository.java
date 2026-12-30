@@ -7,6 +7,7 @@ import co.com.corebank360.model.ledger.JournalEntryType;
 import co.com.corebank360.model.ledger.LedgerAccountRef;
 import co.com.corebank360.model.ledger.LedgerLine;
 import co.com.corebank360.model.ledger.Movement;
+import co.com.corebank360.model.ledger.RecordedEntry;
 import co.com.corebank360.model.ledger.gateways.LedgerRepository;
 import co.com.corebank360.model.shared.AccountId;
 import co.com.corebank360.model.shared.BusinessException;
@@ -24,6 +25,7 @@ import java.time.ZoneOffset;
 import java.util.Currency;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Stream;
 import org.springframework.r2dbc.core.DatabaseClient;
 import org.springframework.stereotype.Repository;
 import reactor.core.publisher.Flux;
@@ -31,6 +33,19 @@ import reactor.core.publisher.Mono;
 
 @Repository
 public class R2dbcLedgerRepository implements LedgerRepository {
+    // El reloj de un servidor puede retroceder al corregirse. Quien escribe tiene bloqueadas sus cuentas, así que basta
+    // con no quedar antes de su último asiento para que las fechas sigan el orden real.
+    private static final String LEDGER_TIME = """
+            SELECT GREATEST(clock_timestamp(), max(last.recorded_at)) AS now
+            FROM ledger_account a
+            CROSS JOIN LATERAL (
+                SELECT j.recorded_at
+                FROM ledger_entry l JOIN journal_entry j USING (journal_entry_id)
+                WHERE l.ledger_account_id = a.ledger_account_id
+                ORDER BY l.ledger_entry_id DESC LIMIT 1) last
+            WHERE a.account_id = ANY(:accounts)
+            """;
+
     private final DatabaseClient database;
 
     public R2dbcLedgerRepository(DatabaseClient database) {
@@ -82,10 +97,19 @@ public class R2dbcLedgerRepository implements LedgerRepository {
     }
 
     @Override
-    public Mono<UUID> entryOf(TransferId transfer) {
-        return database.sql("SELECT journal_entry_id FROM journal_entry WHERE transfer_id = :transfer")
+    public Mono<RecordedEntry> entryOf(TransferId transfer) {
+        return database.sql("SELECT journal_entry_id, effective_at FROM journal_entry WHERE transfer_id = :transfer")
                 .bind("transfer", transfer.value())
-                .map(row -> row.get("journal_entry_id", UUID.class))
+                .map(row -> new RecordedEntry(row.get("journal_entry_id", UUID.class),
+                        row.get("effective_at", Instant.class)))
+                .one();
+    }
+
+    @Override
+    public Mono<Instant> now(AccountId... accounts) {
+        return database.sql(LEDGER_TIME)
+                .bind("accounts", Stream.of(accounts).map(AccountId::value).toArray(UUID[]::new))
+                .map(row -> row.get("now", Instant.class))
                 .one();
     }
 
@@ -141,8 +165,6 @@ public class R2dbcLedgerRepository implements LedgerRepository {
                 row.get("effective_at", Instant.class), row.get("recorded_at", Instant.class));
     }
 
-    // El reloj de un servidor puede retroceder al corregirse. Quien escribe tiene bloqueadas sus cuentas, así que basta
-    // con no quedar antes de su último asiento para que las fechas sigan el orden real.
     private Mono<Void> insertEntry(JournalEntry entry) {
         Parameter transfer = entry.transferId()
                 .map(id -> (Parameter) Parameters.in(id.value()))
@@ -151,15 +173,7 @@ public class R2dbcLedgerRepository implements LedgerRepository {
                         INSERT INTO journal_entry (journal_entry_id, type, transfer_id, reverses_entry_id, effective_at,
                                                    recorded_at)
                         SELECT :id, :type, :transfer, :reverses, LEAST(:effectiveAt, t.now), t.now
-                        FROM (SELECT GREATEST(clock_timestamp(), max(last.recorded_at)) AS now
-                              FROM ledger_account a
-                              CROSS JOIN LATERAL (
-                                  SELECT j.recorded_at
-                                  FROM ledger_entry l JOIN journal_entry j USING (journal_entry_id)
-                                  WHERE l.ledger_account_id = a.ledger_account_id
-                                  ORDER BY l.ledger_entry_id DESC LIMIT 1) last
-                              WHERE a.account_id = ANY(:accounts)) t
-                        """)
+                        FROM (""" + LEDGER_TIME + ") t")
                 .bind("accounts", customerAccounts(entry))
                 .bind("id", entry.id())
                 .bind("type", entry.type().name())

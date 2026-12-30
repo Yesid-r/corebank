@@ -27,6 +27,8 @@ import java.util.concurrent.CompletableFuture;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
@@ -36,12 +38,9 @@ class ReversalIntegrationTest {
 
     private final ReactiveUnitOfWork unitOfWork = new ReactiveUnitOfWork(BANK.transaction, new SimpleMeterRegistry());
     private final TestBank.Repositories repositories = BANK.repositories();
-    private final ReverseTransferUseCase reverseTransfer = new ReverseTransferUseCase(unitOfWork,
-            repositories.transfers(), new R2dbcReversalRepository(BANK.database), repositories.accounts(),
-            repositories.ledger(), repositories.outbox(), Clock.systemUTC());
+    private final ReverseTransferUseCase reverseTransfer = reverseTransfer(Clock.systemUTC());
     private final GetHistoricalBalanceUseCase historicalBalance = new GetHistoricalBalanceUseCase(unitOfWork,
-            new R2dbcCustomerRepository(BANK.database), repositories.accounts(), repositories.ledger(),
-            Clock.systemUTC());
+            new R2dbcCustomerRepository(BANK.database), repositories.accounts(), repositories.ledger());
 
     private final Holder ana = openAccount("100.00");
     private final Holder luis = openAccount("0");
@@ -84,15 +83,21 @@ class ReversalIntegrationTest {
     }
 
     /** RN-09: la corrección cambia lo que ocurrió, no lo que el banco creía. */
-    @Test
-    void aCorrectionInThePastDoesNotRewriteWhatWasKnown() throws InterruptedException {
-        TransferId transfer = send(ana, luis, "80");
+    @ParameterizedTest
+    @ValueSource(ints = {-1, 0, 1})
+    void aCorrectionInThePastDoesNotRewriteWhatWasKnown(int hoursAhead) throws InterruptedException {
+        // Los relojes de la aplicación y de PostgreSQL no coinciden. Una hora lo hace evidente; en la vida real son ms.
+        Clock clock = Clock.offset(Clock.systemUTC(), Duration.ofHours(hoursAhead));
+        TransferId transfer = BANK.executeTransfer(repositories, clock).execute(ana.sends("80", luis, "envio-error"))
+                .block().id();
         Instant mistakeDate = owner.queryForObject("SELECT recorded_at FROM journal_entry WHERE transfer_id = ?",
                 java.sql.Timestamp.class, transfer.value()).toInstant();
         Thread.sleep(20);
-        Instant beforeTheCorrection = Instant.now();
+        Instant beforeTheCorrection = owner.queryForObject("SELECT clock_timestamp()", java.sql.Timestamp.class)
+                .toInstant();
         Thread.sleep(20);
-        reverse(transfer, Optional.of(mistakeDate.plusMillis(1))).block();
+        reverseTransfer(clock).reverse(new ReversalCommand(transfer, "Duplicada", "eva",
+                Optional.of(mistakeDate.plusMillis(1)))).block();
 
         assertHistorical("100.00", beforeTheCorrection, null);
         assertHistorical("20.00", beforeTheCorrection, beforeTheCorrection);
@@ -128,6 +133,12 @@ class ReversalIntegrationTest {
 
     private TransferId send(Holder from, Holder to, String amount) {
         return BANK.executeTransfer().execute(from.sends(amount, to, "envio-" + amount)).block().id();
+    }
+
+    private ReverseTransferUseCase reverseTransfer(Clock clock) {
+        return new ReverseTransferUseCase(unitOfWork, repositories.transfers(),
+                new R2dbcReversalRepository(BANK.database), repositories.accounts(), repositories.ledger(),
+                repositories.outbox(), clock);
     }
 
     private Mono<Reversal> reverse(TransferId transfer, Optional<Instant> effectiveAt) {
