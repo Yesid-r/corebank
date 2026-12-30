@@ -101,6 +101,7 @@ Inicia la API con `SPRING_PROFILES_ACTIVE=telemetry` y abre http://localhost:300
 | `backend/infrastructure/driven-adapters` | Adaptadores de salida; aquí está el SQL |
 | `web` | Página web en Angular; empieza por `transfer-page.ts` |
 | `demo` | Datos ficticios para la demostración |
+| `ejemplos` | Junior y senior lado a lado, un archivo por episodio |
 | `database/migrations` | Esquema y permisos |
 | `identity` | Realm de ejemplo de Keycloak |
 | `database/queries` | Datos y consultas para medir; resultados en `docs/consultas.md` |

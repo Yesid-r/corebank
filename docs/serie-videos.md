@@ -1,8 +1,8 @@
 # Mapa de la serie de videos
 
-CoreBank 360 · v2 · 28 de diciembre de 2026
+CoreBank 360 · v3 · 30 de diciembre de 2026
 
-Diez episodios de unos 10 minutos. Cada uno parte de un fallo visible y termina en código del proyecto.
+Doce episodios de unos 10 minutos. Cada uno parte de un fallo visible y termina en código del proyecto.
 
 ## Estructura de cada episodio
 
@@ -29,13 +29,26 @@ Diez episodios de unos 10 minutos. Cada uno parte de un fallo visible y termina 
 | 8 | El evento que nunca llegó | Guarda y luego publica | Guarda el evento en la misma transacción | Escritura doble, Outbox, `eventId` estable, al menos una vez, DLQ | Publicador con `SKIP LOCKED`; una caída entre dos pasos | Arquitectura |
 | 9 | Cambié un id y vi tu cuenta | Comprueba que haya sesión | Comprueba que la cuenta sea tuya | Autenticación y autorización, IDOR, 404 y 403 | Prueba negativa por cuenta; una URL que cambia | RN-03 |
 | 10 | ¿Qué saldo tenías el martes? | Usa `created_at` para todo | Separa cuándo ocurrió y cuándo se supo | Modelo bitemporal, reversos, conciliación | Consulta con dos fechas; dos ejes de tiempo | RN-09 |
+| 11 | Una cuenta frenó a todo el banco | Sube el pool de conexiones | Hace que la cuenta ocupada espere afuera | Contención, colas, límites por cliente, qué métrica mirar | `AccountTurns`; un banco con 15 cajas y una sola firma | [Incidente 001](incidentes/001-cuenta-muy-activa.md) |
+| 12 | El índice existía y no se usaba | Agrega otro índice | Lee el plan y cambia la consulta | `EXPLAIN (ANALYZE, BUFFERS)`, páginas leídas, el costo de un índice | Subconsulta en vez de `JOIN`; 210.754 páginas contra 94 | [Consultas](consultas.md) |
 
-## Material listo hoy
+## Material listo
 
-Los episodios 2, 3 y 4 ya tienen un fallo o comportamiento reproducido en PostgreSQL. Los resultados están en los ADR 002 y 004. A todos les falta el código Java definitivo, que llega en los pasos 2 y 3 del plan.
+Todos los episodios tienen código que se puede ejecutar y un número real para mostrar.
 
-## Qué guardar mientras se construye
+| # | El número |
+|---|---|
+| 1 | El asiento de 49.99 contra 50.00 lo rechaza la base de datos |
+| 2 | Se entregan 160 con saldo de 100 |
+| 3 | 1 de 2 transferencias cancelada; después, 400 cruzadas sin ningún deadlock |
+| 4 | Una compra de 30 cuesta 60 |
+| 5 | Un millón de cobros de 0.10 suman 100000.00000133288 |
+| 6 | Había 200 en el banco y quedan 170 |
+| 7 | 20 clientes: 1.013 ms bloqueando el hilo, 56 ms sin bloquearlo |
+| 8 | 1 transferencia, 0 eventos |
+| 9 | Ana ve los 900 de Luis |
+| 10 | El mismo martes: 150 o 100, según lo que se sabía |
+| 11 | Los demás clientes esperan 2.412 ms; después, 15 ms |
+| 12 | De 145 ms a 0,15 ms |
 
-1. La versión junior y la prueba que la hace fallar, en una carpeta de ejemplos separada del código principal.
-2. La salida real de la prueba antes y después.
-3. Un número por episodio: dinero perdido, tiempo de espera o transferencias por segundo.
+Los episodios 1 a 10 están en [`ejemplos`](../ejemplos/README.md): una versión junior, la prueba que muestra el fallo y la versión senior. Los episodios 11 y 12 se repiten con la prueba de carga y las consultas medidas.
