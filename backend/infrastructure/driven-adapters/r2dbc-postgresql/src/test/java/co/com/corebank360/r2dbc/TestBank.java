@@ -67,8 +67,12 @@ final class TestBank {
     }
 
     ExecuteTransferUseCase executeTransfer(Repositories r) {
+        return executeTransfer(r, Clock.systemUTC());
+    }
+
+    ExecuteTransferUseCase executeTransfer(Repositories r, Clock clock) {
         return new ExecuteTransferUseCase(new ReactiveUnitOfWork(transaction, new SimpleMeterRegistry()), new R2dbcCustomerRepository(database),
-                r.accounts(), r.idempotency(), r.transfers(), r.ledger(), r.outbox(), Clock.systemUTC());
+                r.accounts(), r.idempotency(), r.transfers(), r.ledger(), r.outbox(), clock);
     }
 
     /** Abre una cuenta ficticia. El dinero inicial entra con un asiento, como exige RN-11. */
