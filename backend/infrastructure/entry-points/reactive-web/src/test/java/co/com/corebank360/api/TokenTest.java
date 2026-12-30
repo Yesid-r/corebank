@@ -10,7 +10,9 @@ import co.com.corebank360.model.shared.AccountId;
 import co.com.corebank360.model.shared.Money;
 import co.com.corebank360.model.transfer.Transfer;
 import co.com.corebank360.model.transfer.TransferOrder;
+import co.com.corebank360.usecase.account.FindRecipientUseCase;
 import co.com.corebank360.usecase.account.GetBalanceUseCase;
+import co.com.corebank360.usecase.account.ListAccountsUseCase;
 import co.com.corebank360.usecase.account.OpenAccountUseCase;
 import co.com.corebank360.usecase.customer.RegisterCustomerUseCase;
 import co.com.corebank360.usecase.event.RepublishEventUseCase;
@@ -86,6 +88,10 @@ class TokenTest {
     private ListMovementsUseCase listMovements;
     @MockitoBean
     private RepublishEventUseCase republishEvent;
+    @MockitoBean
+    private ListAccountsUseCase listAccounts;
+    @MockitoBean
+    private FindRecipientUseCase findRecipient;
     @MockitoBean
     private ReconcileUseCase reconcile;
     @MockitoBean

@@ -459,3 +459,35 @@ Cada una responde tres cosas: qué se hizo, por qué, y qué pasaría con la opc
 **Qué:** el extracto busca la cuenta contable con una subconsulta y no con un `JOIN`.
 
 **Por qué:** con el `JOIN`, PostgreSQL no sabía que era una sola cuenta y ordenaba toda la historia para dar 20 filas. Pasó de 145 a 0,15 ms sin agregar ningún índice. Las [mediciones](consultas.md) explican cómo leer el plan.
+
+## 56. El token en memoria y no en localStorage
+
+**Qué:** la página web guarda la sesión en memoria. Al recargar, vuelve a Keycloak, que recuerda a la persona y la devuelve sin pedir la contraseña.
+
+**Por qué:** cualquier script que logre entrar en la página puede leer `localStorage` y llevarse el token. En memoria es bastante más difícil.
+
+**La opción obvia:** guardarlo en `localStorage` para no perderlo al recargar. Funciona, y por eso se ve en tantos tutoriales.
+
+## 57. El botón desactivado no evita la doble transferencia
+
+**Qué:** la clave de idempotencia nace cuando la persona revisa la transferencia, y es la misma en todos los reintentos. El botón además ignora un segundo clic.
+
+**Por qué:** desactivar el botón solo sirve contra el doble clic. No sirve si la respuesta se pierde: la persona no sabe si el dinero salió y vuelve a intentar. Con la misma clave, repetir es seguro.
+
+**El detalle que importa:** si no se sabe qué pasó, la página ofrece "Comprobar de nuevo" y no deja cambiar el importe. Tras un rechazo claro sí se puede corregir, y ahí nace otra clave.
+
+**Lo que falta:** si la persona recarga la página en ese momento, la clave se pierde. Debe mirar sus movimientos antes de repetir.
+
+## 58. Confirmar el destinatario con el nombre incompleto
+
+**Qué:** antes de enviar se muestra `L*** P***` para el número de cuenta escrito.
+
+**Por qué:** un dígito mal escrito manda el dinero a otra persona, y recuperarlo es difícil. Ver las iniciales basta para notar el error.
+
+**El riesgo:** alguien podría probar números para averiguar quién tiene cuenta. Por eso el nombre va incompleto, el número se elige al azar entre 900.000 millones y hay que estar identificado. En producción se limitarían además las consultas por persona.
+
+## 59. No adivinar un importe ambiguo
+
+**Qué:** `50.000,50` se acepta; `50.50` se rechaza con un ejemplo.
+
+**Por qué:** en Colombia el punto separa miles. `50.50` podría ser cincuenta pesos con cincuenta o un error de quien quiso escribir otra cosa. Con dinero, preguntar es mejor que adivinar. El importe viaja como texto porque un número de JavaScript pierde centavos cuando es muy grande.

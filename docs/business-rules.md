@@ -104,6 +104,8 @@ K debe ser anterior a cualquier transacción que siga abierta. De lo contrario, 
 
 Sin un token válido, la API responde 401 `UNAUTHENTICATED`; con un rol que no corresponde, 403 `FORBIDDEN`. Registrar clientes y abrir cuentas es del rol `operator`; transferir y consultar una cuenta, del rol `customer`. Consultar una cuenta ajena responde 404 `ACCOUNT_NOT_FOUND`, igual que una inexistente; un cursor o un tamaño de página inválido, 400 `INVALID_QUERY`. Si no se pueden obtener las llaves de Keycloak, nadie entra: 503 `IDENTITY_UNAVAILABLE`. Una solicitud que no se entiende recibe 400 `INVALID_REQUEST`.
 
+Buscar un destinatario por su número es del rol `customer`: responde su cuenta y el nombre incompleto, 404 `ACCOUNT_NOT_FOUND` si no existe, o 400 `INVALID_QUERY` si el número está mal escrito.
+
 Volver a enviar un evento es del rol `operator`: responde 202, o 404 `EVENT_NOT_FOUND` si no existe.
 
 ## Resultados de un reverso

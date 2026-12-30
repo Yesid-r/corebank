@@ -5,7 +5,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import co.com.corebank360.model.shared.ErrorCode;
 import co.com.corebank360.model.transfer.RejectionReason;
+import co.com.corebank360.usecase.account.FindRecipientUseCase;
 import co.com.corebank360.usecase.account.GetBalanceUseCase;
+import co.com.corebank360.usecase.account.ListAccountsUseCase;
 import co.com.corebank360.usecase.account.OpenAccountUseCase;
 import co.com.corebank360.usecase.customer.RegisterCustomerUseCase;
 import co.com.corebank360.usecase.event.RepublishEventUseCase;
@@ -59,6 +61,10 @@ class OpenApiContractTest {
     @MockitoBean
     private RepublishEventUseCase republishEvent;
     @MockitoBean
+    private ListAccountsUseCase listAccounts;
+    @MockitoBean
+    private FindRecipientUseCase findRecipient;
+    @MockitoBean
     private ReconcileUseCase reconcile;
     @MockitoBean
     private ReviewDifferencesUseCase reviewDifferences;
@@ -97,6 +103,7 @@ class OpenApiContractTest {
     void theBodiesHaveTheSameFields() {
         for (Class<?> body : List.of(CustomerController.CustomerRequest.class, CustomerController.CustomerResponse.class,
                 AccountController.AccountRequest.class, AccountController.AccountResponse.class,
+                AccountController.AccountSummaryResponse.class, AccountController.RecipientResponse.class,
                 TransferController.TransferRequest.class, TransferController.TransferResponse.class,
                 StatementController.BalanceResponse.class, StatementController.MovementsResponse.class,
                 StatementController.MovementResponse.class, StatementController.HistoricalBalanceResponse.class,

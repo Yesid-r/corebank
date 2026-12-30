@@ -15,7 +15,9 @@ import co.com.corebank360.model.shared.BusinessException;
 import co.com.corebank360.model.shared.ErrorCode;
 import co.com.corebank360.model.shared.Money;
 import co.com.corebank360.r2dbc.TestBank.Holder;
+import co.com.corebank360.usecase.account.FindRecipientUseCase;
 import co.com.corebank360.usecase.account.GetBalanceUseCase;
+import co.com.corebank360.usecase.account.ListAccountsUseCase;
 import co.com.corebank360.usecase.ledger.ListMovementsUseCase;
 import co.com.corebank360.usecase.transfer.ExecuteTransferUseCase;
 import java.time.Duration;
@@ -62,6 +64,19 @@ class StatementIntegrationTest {
         assertTrue(page(luis, Optional.empty(), 10).movements().getFirst().isIncoming());
         assertEquals(Money.cop("20"),
                 new GetBalanceUseCase(customers, accounts).get(ana.subject(), ana.account()).block().available());
+    }
+
+    @Test
+    void listsTheOwnAccountsAndFindsARecipientByNumber() {
+        Holder ana = openAccount("100.00");
+        openAccount("50.00");
+
+        var own = new ListAccountsUseCase(customers, accounts).list(ana.subject()).collectList().block();
+
+        assertEquals(List.of(ana.account()), own.stream().map(summary -> summary.account().id()).toList());
+        assertEquals(Money.cop("100"), own.getFirst().available());
+        var number = own.getFirst().account().number().value();
+        assertEquals(ana.account(), new FindRecipientUseCase(accounts).find(number).block().account());
     }
 
     /** Mientras alguien lee página por página, llegan 60 movimientos más. Los 40 que ya estaban salen una sola vez. */

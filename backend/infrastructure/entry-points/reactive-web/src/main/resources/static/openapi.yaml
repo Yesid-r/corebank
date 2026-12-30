@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: CoreBank 360
-  version: 0.4.0
+  version: 1.0.0
   description: >-
     Laboratorio bancario con datos ficticios. Los importes viajan como texto para no perder precisión.
 servers:
@@ -82,6 +82,41 @@ paths:
         '404': {$ref: '#/components/responses/Problem'}
         '409': {$ref: '#/components/responses/Problem'}
         '422': {$ref: '#/components/responses/Problem'}
+        '500': {$ref: '#/components/responses/Problem'}
+        '503': {$ref: '#/components/responses/Busy'}
+  /api/v1/accounts:
+    get:
+      operationId: listAccounts
+      summary: Lista las cuentas propias con su saldo (rol customer)
+      responses:
+        '200':
+          description: Cuentas, de la más antigua a la más nueva
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/AccountSummaryResponse'}}
+        '401': {$ref: '#/components/responses/Problem'}
+        '403': {$ref: '#/components/responses/Problem'}
+        '500': {$ref: '#/components/responses/Problem'}
+        '503': {$ref: '#/components/responses/Busy'}
+  /api/v1/recipients/{accountNumber}:
+    get:
+      operationId: findRecipient
+      summary: Muestra a quién pertenece un número de cuenta antes de transferirle (rol customer)
+      parameters:
+        - name: accountNumber
+          in: path
+          required: true
+          schema: {type: string, pattern: '^[0-9]{10,20}$'}
+      responses:
+        '200':
+          description: La cuenta y el nombre de su titular, incompleto a propósito
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RecipientResponse'}
+        '400': {$ref: '#/components/responses/Problem'}
+        '401': {$ref: '#/components/responses/Problem'}
+        '403': {$ref: '#/components/responses/Problem'}
+        '404': {$ref: '#/components/responses/Problem'}
         '500': {$ref: '#/components/responses/Problem'}
         '503': {$ref: '#/components/responses/Busy'}
   /api/v1/accounts/{accountId}/balance:
@@ -339,6 +374,22 @@ components:
         currency: {$ref: '#/components/schemas/Currency'}
         status: {type: string, enum: [COMPLETED]}
         createdAt: {type: string, format: date-time}
+    AccountSummaryResponse:
+      type: object
+      required: [id, number, type, currency, status, available]
+      properties:
+        id: {type: string, format: uuid}
+        number: {type: string}
+        type: {type: string, enum: [SAVINGS, CHECKING]}
+        currency: {$ref: '#/components/schemas/Currency'}
+        status: {type: string, enum: [ACTIVE, BLOCKED, CLOSED]}
+        available: {$ref: '#/components/schemas/Amount'}
+    RecipientResponse:
+      type: object
+      required: [accountId, maskedName]
+      properties:
+        accountId: {type: string, format: uuid}
+        maskedName: {type: string, example: L*** P***}
     BalanceResponse:
       type: object
       required: [accountId, available, currency, updatedAt]
