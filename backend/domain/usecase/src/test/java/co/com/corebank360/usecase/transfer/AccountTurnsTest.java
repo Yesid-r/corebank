@@ -7,6 +7,9 @@ import co.com.corebank360.model.shared.AccountId;
 import co.com.corebank360.model.shared.BusinessException;
 import co.com.corebank360.model.shared.ErrorCode;
 import java.time.Duration;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
@@ -67,10 +70,80 @@ class AccountTurnsTest {
         assertEquals(0, turns.accountsInProgress());
     }
 
+    @Test
+    void nobodyOvertakesWhoArrivedFirst() {
+        AccountId other = AccountId.next();
+        var order = new ArrayList<String>();
+        var shopSales = new ArrayDeque<Disposable>();
+        for (int i = 0; i < AccountTurns.PER_ACCOUNT; i++) {
+            shopSales.add(hold(SHOP, AccountId.next()));
+        }
+        Disposable otherSales = fill(other);
+
+        // La primera necesita las dos cuentas ocupadas; la segunda, solo una. La tercera no tiene que ver con ellas.
+        arrive(SHOP, other, "primera", order);
+        arrive(SHOP, AccountId.next(), "segunda", order);
+        arrive(AccountId.next(), AccountId.next(), "tercera", order);
+        assertEquals(List.of("tercera"), order);
+
+        shopSales.remove().dispose();
+        assertEquals(List.of("tercera"), order);
+        otherSales.dispose();
+        assertEquals(List.of("tercera", "primera", "segunda"), order);
+
+        shopSales.forEach(Disposable::dispose);
+        assertEquals(0, turns.accountsInProgress());
+    }
+
+    @Test
+    void whoStopsWaitingLetsTheNextOnePass() {
+        AccountId busy = AccountId.next();
+        Disposable busySales = fill(busy);
+        Disposable firstSale = hold(SHOP, AccountId.next());
+        for (int i = 1; i < AccountTurns.PER_ACCOUNT; i++) {
+            hold(SHOP, AccountId.next());
+        }
+        var order = new ArrayList<String>();
+        Disposable impatient = arrive(busy, SHOP, "se va", order);
+        arrive(SHOP, AccountId.next(), "sigue", order);
+
+        firstSale.dispose();
+        assertEquals(List.of(), order);
+
+        impatient.dispose();
+        assertEquals(List.of("sigue"), order);
+        busySales.dispose();
+    }
+
+    @Test
+    void waitingForABusyAccountDoesNotStopTheRestOfTheCustomer() {
+        AccountId customer = AccountId.next();
+        Disposable shopSales = fill(SHOP);
+        var order = new ArrayList<String>();
+        for (int i = 0; i <= AccountTurns.PER_ACCOUNT; i++) {
+            arrive(customer, SHOP, "compra", order);
+        }
+
+        arrive(customer, AccountId.next(), "arriendo", order);
+        assertEquals(List.of("arriendo"), order);
+
+        shopSales.dispose();
+        assertEquals(2 + AccountTurns.PER_ACCOUNT, order.size());
+        assertEquals(0, turns.accountsInProgress());
+    }
+
+    private Disposable arrive(AccountId source, AccountId destination, String name, List<String> order) {
+        return turns.run(source, destination, () -> Mono.fromRunnable(() -> order.add(name))).subscribe();
+    }
+
+    private Disposable hold(AccountId source, AccountId destination) {
+        return turns.run(source, destination, () -> Sinks.one().asMono()).subscribe();
+    }
+
     private Disposable fill(AccountId account) {
         var never = Disposables.composite();
         for (int i = 0; i < AccountTurns.PER_ACCOUNT; i++) {
-            never.add(turns.run(account, AccountId.next(), () -> Sinks.one().asMono()).subscribe());
+            never.add(hold(account, AccountId.next()));
         }
         return never;
     }

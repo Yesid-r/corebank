@@ -48,7 +48,7 @@ Todos los episodios tienen código que se puede ejecutar y un número real para 
 | 8 | 1 transferencia, 0 eventos |
 | 9 | Ana ve los 900 de Luis |
 | 10 | El mismo martes: 150 o 100, según lo que se sabía |
-| 11 | Los demás clientes esperan 2.412 ms; después, 15 ms |
+| 11 | Los demás clientes esperan 2.412 ms; después, 12 ms |
 | 12 | De 145 ms a 0,15 ms |
 
 Los episodios 1 a 10 están en [`ejemplos`](../ejemplos/README.md): una versión junior, la prueba que muestra el fallo y la versión senior. Los episodios 11 y 12 se repiten con la prueba de carga y las consultas medidas.

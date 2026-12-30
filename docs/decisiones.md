@@ -424,6 +424,8 @@ Cada una responde tres cosas: qué se hizo, por qué, y qué pasaría con la opc
 
 **Por qué:** una transferencia toma su fecha antes del `COMMIT`. En ese intervalo ya tiene fecha pero nadie la ve, y la misma pregunta daría dos respuestas distintas. Esperar a que termine lo evita. La suma se hace sin bloqueo para no detener las transferencias.
 
+**El detalle que importa:** la aplicación y PostgreSQL tienen relojes distintos, y a veces difieren en décimas de segundo. Los asientos llevan la hora de PostgreSQL. Por eso, para saber si una fecha es futura se le pregunta la hora a PostgreSQL. Con el reloj de la aplicación se rechazaba, como si fuera del futuro, la fecha que el propio extracto acababa de mostrar. Lo descubrió una prueba al correr en otro computador.
+
 ## 51. La conciliación avisa, no corrige
 
 **Qué:** si un saldo no coincide con sus asientos, se guarda la diferencia y se avisa. El saldo no se toca.
@@ -453,6 +455,8 @@ Cada una responde tres cosas: qué se hizo, por qué, y qué pasaría con la opc
 **Por qué:** una cuenta muy activa ocupaba todas las conexiones y frenaba a clientes que no tenían nada que ver. La historia completa está en el [incidente 001](incidentes/001-cuenta-muy-activa.md).
 
 **La opción obvia:** un pool más grande. Se probó con el doble y la misma cuenta lo llenó.
+
+**El detalle que importa:** se pasa por orden de llegada, con una fila por cada cuenta llena. Si cada transferencia reintentara por su cuenta, alguna podría perder siempre.
 
 ## 55. Preguntar de forma que el índice sirva
 
