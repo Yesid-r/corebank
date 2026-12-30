@@ -27,8 +27,8 @@ Una historia está hecha cuando sus criterios tienen una prueba automática, las
 | CB-007 | Seguridad con Keycloak | P1 | 006 | 9 | hecho |
 | CB-008 | Consultar saldo y movimientos | P1 | 006 | | hecho |
 | CB-009 | Trazas, métricas y llamadas bloqueantes en la API | P1 | 006 | 7 | hecho |
-| CB-010 | Publicar eventos desde Outbox | P1 | 004 | 8 | siguiente |
-| CB-011 | Consumir eventos sin repetir efectos, con DLQ | P1 | 010 | 8 | pendiente |
+| CB-010 | Publicar eventos desde Outbox | P1 | 004 | 8 | hecho |
+| CB-011 | Consumir eventos sin repetir efectos, con DLQ | P1 | 010 | 8 | siguiente |
 | CB-012 | Saldo histórico y reversos | P1 | 008 | 10 | pendiente |
 | CB-013 | Conciliación | P1 | 004 | 10 | pendiente |
 | CB-014 | Pruebas de carga con k6 | P1 | 007 | 7 | pendiente |

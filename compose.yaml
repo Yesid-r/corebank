@@ -51,6 +51,16 @@ services:
     ports: ["127.0.0.1:8081:8080"]
     volumes: ["./identity:/opt/keycloak/data/import:ro"]
 
+  # Recibe los eventos que la API publica desde Outbox. Consola en http://localhost:15672.
+  rabbitmq:
+    image: rabbitmq:4.4.2-management-alpine
+    hostname: rabbitmq # Fijo: RabbitMQ guarda sus datos en una carpeta con este nombre.
+    environment:
+      RABBITMQ_DEFAULT_USER: corebank
+      RABBITMQ_DEFAULT_PASS: ${RABBIT_PASSWORD:?define RABBIT_PASSWORD en .env}
+    ports: ["127.0.0.1:5672:5672", "127.0.0.1:15672:15672"]
+    volumes: ["rabbitmq-data:/var/lib/rabbitmq"]
+
   # Opcional y pesado (unos 4 GB): docker compose --profile telemetry up -d
   # Grafana en http://localhost:3000, con trazas y métricas de la API.
   telemetry:
@@ -60,3 +70,4 @@ services:
 
 volumes:
   postgres-data:
+  rabbitmq-data:

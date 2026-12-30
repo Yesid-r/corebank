@@ -67,9 +67,9 @@ sequenceDiagram
         T->>DB: COMMIT
         T-->>C: 201
     end
-    P->>DB: Leer eventos pendientes
+    P->>DB: BEGIN y reservar eventos pendientes
     P->>R: Publicar y esperar confirmación
-    P->>DB: Marcar como publicado
+    P->>DB: Marcar como publicado y COMMIT
 ```
 
 Un rechazo de negocio guarda la transferencia `REJECTED` y la clave, sin asiento, y también termina en `COMMIT`.
@@ -79,7 +79,8 @@ Un rechazo de negocio guarda la transferencia `REJECTED` y la clave, sin asiento
 - El caso de uso recibe un puerto `UnitOfWork` que abre la transacción reactiva. Así el límite queda visible y la aplicación no depende de Spring. Ver [ADR-003](adr/ADR-003-webflux-r2dbc.md).
 - El aislamiento es Read Committed con bloqueos explícitos. Ver [ADR-002](adr/ADR-002-concurrencia.md).
 - Ante un deadlock (`40P01`) se reintenta la transacción completa, hasta 3 veces.
-- Dentro de la transacción no hay llamadas HTTP ni a RabbitMQ. Una llamada lenta retendría los bloqueos.
+- Las transacciones del negocio no llaman a HTTP ni a RabbitMQ. Una llamada lenta retendría los bloqueos de las cuentas.
+- El publicador sí espera a RabbitMQ con su transacción abierta, máximo 3 segundos. Solo bloquea filas de Outbox que nadie más necesita.
 
 ## Eventos
 
@@ -88,6 +89,8 @@ La garantía es **al menos una vez**. El publicador puede caerse entre publicar 
 - Cada evento lleva un `eventId`. El consumidor lo guarda en `processed_event` en la misma transacción que su efecto.
 - `outbox-scheduler` inicia `PublishOutbox` cada cierto tiempo. `ExecuteTransfer` nunca publica en RabbitMQ.
 - El publicador toma lotes con `FOR UPDATE SKIP LOCKED`, lo que permite varias instancias.
+- Un evento se marca publicado solo si RabbitMQ confirma y alguna cola lo recibió. Si no, queda pendiente y se intenta cada 10 segundos.
+- Sin RabbitMQ la API sigue sana. Se vigila con la métrica `corebank.outbox.events{result}`.
 - Con varias instancias el orden no está garantizado. Ningún consumidor debe depender de él.
 - Tras agotar los reintentos, el mensaje va a una cola de mensajes fallidos (DLQ).
 
@@ -122,5 +125,6 @@ La garantía es **al menos una vez**. El publicador puede caerse entre publicar 
 | [004](adr/ADR-004-idempotencia.md) | Idempotencia dentro de la transacción |
 | [005](adr/ADR-005-scaffold.md) | Scaffold de Bancolombia |
 | [006](adr/ADR-006-identificadores.md) | UUIDv7 y BIGINT |
+| [007](adr/ADR-007-outbox.md) | Outbox para publicar eventos |
 
-Outbox y el monolito modular recibirán su propio ADR al implementarse. Las decisiones pequeñas están en la [bitácora](decisiones.md).
+Las decisiones pequeñas están en la [bitácora](decisiones.md).
