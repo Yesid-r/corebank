@@ -32,11 +32,14 @@ final class Problems {
     // Sin rama por defecto: un código nuevo sin estado HTTP no compila.
     static HttpStatus statusOf(ErrorCode code) {
         return switch (code) {
-            case INVALID_TRANSFER, INVALID_CUSTOMER, INVALID_ACCOUNT, INVALID_QUERY -> HttpStatus.BAD_REQUEST;
+            case INVALID_TRANSFER, INVALID_CUSTOMER, INVALID_ACCOUNT, INVALID_QUERY, INVALID_REVERSAL ->
+                    HttpStatus.BAD_REQUEST;
             case CUSTOMER_NOT_OPERATIONAL -> HttpStatus.FORBIDDEN;
-            case CUSTOMER_NOT_FOUND, ACCOUNT_NOT_FOUND, SOURCE_ACCOUNT_NOT_FOUND, EVENT_NOT_FOUND -> HttpStatus.NOT_FOUND;
+            case CUSTOMER_NOT_FOUND, ACCOUNT_NOT_FOUND, SOURCE_ACCOUNT_NOT_FOUND, EVENT_NOT_FOUND, TRANSFER_NOT_FOUND ->
+                    HttpStatus.NOT_FOUND;
             case CUSTOMER_ALREADY_EXISTS, OPERATION_IN_PROGRESS -> HttpStatus.CONFLICT;
-            case DESTINATION_NOT_FOUND, IDEMPOTENCY_KEY_REUSED -> HttpStatus.UNPROCESSABLE_CONTENT;
+            case DESTINATION_NOT_FOUND, IDEMPOTENCY_KEY_REUSED, TRANSFER_NOT_REVERSIBLE, REVERSAL_NEEDS_REVIEW ->
+                    HttpStatus.UNPROCESSABLE_CONTENT;
             case ACCOUNT_BUSY -> HttpStatus.SERVICE_UNAVAILABLE;
         };
     }

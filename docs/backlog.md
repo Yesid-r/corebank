@@ -29,8 +29,8 @@ Una historia está hecha cuando sus criterios tienen una prueba automática, las
 | CB-009 | Trazas, métricas y llamadas bloqueantes en la API | P1 | 006 | 7 | hecho |
 | CB-010 | Publicar eventos desde Outbox | P1 | 004 | 8 | hecho |
 | CB-011 | Consumir eventos sin repetir efectos, con DLQ | P1 | 010 | 8 | hecho |
-| CB-012 | Saldo histórico y reversos | P1 | 008 | 10 | siguiente |
-| CB-013 | Conciliación | P1 | 004 | 10 | pendiente |
+| CB-012 | Saldo histórico y reversos | P1 | 008 | 10 | hecho |
+| CB-013 | Conciliación | P1 | 004 | 10 | siguiente |
 | CB-014 | Pruebas de carga con k6 | P1 | 007 | 7 | pendiente |
 | CB-015 | Análisis de consultas con EXPLAIN | P1 | 014 | | pendiente |
 | CB-016 | Incidente simulado y postmortem | P1 | 014 | | pendiente |

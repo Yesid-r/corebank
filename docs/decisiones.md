@@ -401,3 +401,25 @@ Cada una responde tres cosas: qué se hizo, por qué, y qué pasaría con la opc
 **Qué:** se permiten las esperas dentro del método con el que el cliente de RabbitMQ lee sus respuestas.
 
 **Por qué:** usa candados de microsegundos en su propio hilo, que no atiende solicitudes. La excepción nombra ese método y nada más: permitir todo el paquete escondería un problema real.
+
+## 48. Reversar sin clave de idempotencia
+
+**Qué:** repetir la solicitud de reverso devuelve el reverso que ya existe, sin pedir una `Idempotency-Key`.
+
+**Por qué:** una transferencia puede repetirse a propósito, y por eso necesita una clave que distinga la repetición del reintento. Un reverso solo puede ocurrir una vez por transferencia, así que la transferencia misma es la clave.
+
+**El detalle que importa:** el reverso anterior se busca después de bloquear las cuentas. Si se buscara antes, dos solicitudes a la vez verían que no existe. Un índice único en la base de datos es la segunda barrera.
+
+## 49. Dos fechas para responder dos preguntas
+
+**Qué:** el saldo histórico acepta `effectiveAt` (cuándo ocurrió) y `knownAt` (qué sabía el banco).
+
+**Por qué:** si hoy se corrige un error de ayer, el saldo real de ayer cambia, pero el extracto que el cliente recibió ayer no era falso: era lo que se sabía. Un auditor necesita las dos respuestas.
+
+**La opción obvia:** guardar solo la fecha de creación, o editar el movimiento equivocado. Después nadie puede explicar por qué el banco tomó una decisión.
+
+## 50. Esperar a las operaciones en curso antes de mirar el pasado
+
+**Qué:** la consulta histórica bloquea la cuenta un instante, la suelta y entonces suma.
+
+**Por qué:** una transferencia toma su fecha antes del `COMMIT`. En ese intervalo ya tiene fecha pero nadie la ve, y la misma pregunta daría dos respuestas distintas. Esperar a que termine lo evita. La suma se hace sin bloqueo para no detener las transferencias.

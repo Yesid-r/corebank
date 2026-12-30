@@ -3,6 +3,7 @@ package co.com.corebank360.r2dbc;
 import co.com.corebank360.model.event.DomainEvent;
 import co.com.corebank360.model.event.PendingEvent;
 import co.com.corebank360.model.event.TransferCompleted;
+import co.com.corebank360.model.event.TransferReversed;
 import co.com.corebank360.model.event.gateways.OutboxRepository;
 import io.r2dbc.postgresql.codec.Json;
 import java.time.Instant;
@@ -81,6 +82,13 @@ public class R2dbcOutboxRepository implements OutboxRepository {
                     "destinationAccountId", completed.destination().value().toString(),
                     "amount", completed.amount().amount().toPlainString(),
                     "currency", completed.amount().currency().getCurrencyCode());
+        }
+        if (event instanceof TransferReversed reversed) {
+            return Map.of(
+                    "transferId", reversed.transferId().value().toString(),
+                    "reversalId", reversed.reversalId().toString(),
+                    "amount", reversed.amount().amount().toPlainString(),
+                    "currency", reversed.amount().currency().getCurrencyCode());
         }
         throw new IllegalArgumentException("Evento sin contrato definido: " + event.type());
     }

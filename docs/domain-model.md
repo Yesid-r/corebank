@@ -60,6 +60,7 @@ Viven en `domain/model`, en el paquete `gateways` de cada concepto. Los implemen
 | `CustomerRepository` | Registrar clientes y buscarlos | `r2dbc-postgresql` |
 | `AccountRepository` | Abrir, consultar el saldo, bloquear, debitar y acreditar | `r2dbc-postgresql` |
 | `TransferRepository` | Guardar y consultar transferencias | `r2dbc-postgresql` |
+| `ReversalRepository` | Guardar intentos de reverso y buscar el completado | `r2dbc-postgresql` |
 | `LedgerRepository` | Agregar asientos, listar movimientos y calcular saldos históricos | `r2dbc-postgresql` |
 | `IdempotencyRepository` | Reservar la clave y leer el resultado original | `r2dbc-postgresql` |
 | `OutboxRepository` | Guardar, tomar y marcar eventos | `r2dbc-postgresql` |
