@@ -47,7 +47,7 @@ Una cuenta nace en cero. Si se abre con fondos ficticios, se registra un asiento
 ### Fechas, retroactivos y reversos
 
 - En una transferencia, `effective_at` y `recorded_at` son iguales.
-- `recorded_at` se toma con `clock_timestamp()` **después** de obtener los bloqueos. Con `now()` se registraría el inicio de la transacción, y una que esperó mucho parecería anterior a la que la hizo esperar.
+- `recorded_at` se toma con `clock_timestamp()` **después** de obtener los bloqueos. Con `now()` se registraría el inicio de la transacción, y una que esperó mucho parecería anterior a la que la hizo esperar. Si el reloj retrocedió, se usa la fecha del último asiento de esas cuentas.
 - Solo los reversos y ajustes internos pueden tener `effective_at` en el pasado. Nunca en el futuro.
 - Un retroactivo puede dejar negativo un saldo **histórico**. Se acepta; RN-04 protege el saldo operativo.
 - Un reverso que dejaría sin fondos al destinatario se rechaza y pasa a revisión manual.

@@ -329,3 +329,13 @@ Cada una responde tres cosas: qué se hizo, por qué, y qué pasaría con la opc
 **Qué:** una prueba bloquea a propósito un hilo de los que atienden solicitudes y exige que BlockHound lo detecte.
 
 **Por qué:** BlockHound avisa haciendo fallar otras pruebas. Si una actualización lo desactivara, todas pasarían igual y nadie lo sabría. El silencio de una alarma puede significar que todo va bien o que está desconectada.
+
+## 39. El reloj también puede retroceder
+
+**Qué:** la fecha de registro de un asiento nunca es anterior a la del último asiento de las mismas cuentas. Si el reloj marca menos, se usa esa última fecha.
+
+**Por qué:** los servidores corrigen su reloj contra una referencia, y a veces la corrección es hacia atrás. Dos movimientos podían quedar con las fechas al revés de como ocurrieron, y una consulta del saldo en una fecha pasada daría un resultado que nunca existió.
+
+**Cómo se descubrió:** una prueba falló solo algunas veces. Repetirla hasta que pasara habría escondido el problema. Las fechas guardadas mostraron que el reloj de Docker en Windows había retrocedido casi un segundo.
+
+**Lo que se aprende:** el orden lo da el bloqueo de la cuenta, no el reloj. Por eso el extracto se pagina por número de línea y no por fecha.

@@ -97,10 +97,31 @@ class StatementIntegrationTest {
         Flux.merge(Flux.fromIterable(others).map(other -> send(other, ana, "orden", 20)), 3).blockLast();
 
         assertEquals(61, entriesOf(ana).size());
-        assertEquals(0, count("""
+        assertEquals(0, entriesOutOfOrder(ana));
+    }
+
+    /** Pasa de verdad: al sincronizarse, el reloj de Docker en Windows retrocede cerca de un segundo. */
+    @Test
+    void theOrderSurvivesAClockThatGoesBack() {
+        Holder ana = openAccount("100.00");
+        Holder luis = openAccount("0");
+        send(ana, luis, "antes", 1).blockLast();
+        owner.update("""
+                UPDATE journal_entry SET recorded_at = recorded_at + interval '1 hour'
+                WHERE journal_entry_id = ?""", entriesOf(ana).getFirst());
+
+        send(ana, luis, "despues", 2).blockLast();
+
+        assertEquals(4, entriesOf(ana).size());
+        assertEquals(0, entriesOutOfOrder(ana));
+        assertEquals(0, entriesOutOfOrder(luis));
+    }
+
+    private static int entriesOutOfOrder(Holder holder) {
+        return count("""
                 (SELECT recorded_at, lag(recorded_at) OVER (ORDER BY ledger_entry_id) AS previous
                  FROM ledger_entry JOIN journal_entry USING (journal_entry_id) JOIN ledger_account USING (ledger_account_id)
-                 WHERE account_id = ?) t WHERE recorded_at < previous""", ana.account().value()));
+                 WHERE account_id = ?) t WHERE recorded_at < previous""", holder.account().value());
     }
 
     @Test

@@ -102,6 +102,8 @@ public class R2dbcLedgerRepository implements LedgerRepository {
                 row.get("effective_at", Instant.class), row.get("recorded_at", Instant.class));
     }
 
+    // El reloj de un servidor puede retroceder al corregirse. Quien escribe tiene bloqueadas sus cuentas, así que basta
+    // con no quedar antes de su último asiento para que las fechas sigan el orden real.
     private Mono<Void> insertEntry(JournalEntry entry) {
         Parameter transfer = entry.transferId()
                 .map(id -> (Parameter) Parameters.in(id.value()))
@@ -109,12 +111,28 @@ public class R2dbcLedgerRepository implements LedgerRepository {
         return database.sql("""
                         INSERT INTO journal_entry (journal_entry_id, type, transfer_id, effective_at, recorded_at)
                         SELECT :id, :type, :transfer, t.now, t.now
-                        FROM (SELECT clock_timestamp() AS now) t
+                        FROM (SELECT GREATEST(clock_timestamp(), max(last.recorded_at)) AS now
+                              FROM ledger_account a
+                              CROSS JOIN LATERAL (
+                                  SELECT j.recorded_at
+                                  FROM ledger_entry l JOIN journal_entry j USING (journal_entry_id)
+                                  WHERE l.ledger_account_id = a.ledger_account_id
+                                  ORDER BY l.ledger_entry_id DESC LIMIT 1) last
+                              WHERE a.account_id = ANY(:accounts)) t
                         """)
+                .bind("accounts", customerAccounts(entry))
                 .bind("id", entry.id())
                 .bind("type", entry.type().name())
                 .bind("transfer", transfer)
                 .then();
+    }
+
+    private static UUID[] customerAccounts(JournalEntry entry) {
+        return entry.lines().stream()
+                .map(LedgerLine::account)
+                .filter(LedgerAccountRef.CustomerDeposit.class::isInstance)
+                .map(account -> ((LedgerAccountRef.CustomerDeposit) account).accountId().value())
+                .toArray(UUID[]::new);
     }
 
     private Mono<Void> insertLine(UUID entryId, LedgerLine line) {
