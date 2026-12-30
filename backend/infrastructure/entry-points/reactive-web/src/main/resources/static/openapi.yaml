@@ -127,6 +127,23 @@ paths:
         '404': {$ref: '#/components/responses/Problem'}
         '500': {$ref: '#/components/responses/Problem'}
         '503': {$ref: '#/components/responses/Busy'}
+  /api/v1/events/{eventId}/republish:
+    post:
+      operationId: republishEvent
+      summary: Vuelve a enviar un evento que quedó en la cola de fallidos (rol operator)
+      parameters:
+        - name: eventId
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        '202': {description: El evento saldrá otra vez con el mismo identificador}
+        '400': {$ref: '#/components/responses/Problem'}
+        '401': {$ref: '#/components/responses/Problem'}
+        '403': {$ref: '#/components/responses/Problem'}
+        '404': {$ref: '#/components/responses/Problem'}
+        '500': {$ref: '#/components/responses/Problem'}
+        '503': {$ref: '#/components/responses/Busy'}
 components:
   securitySchemes:
     bearer: {type: http, scheme: bearer, bearerFormat: JWT}
@@ -277,6 +294,7 @@ components:
             - IDEMPOTENCY_KEY_REUSED
             - OPERATION_IN_PROGRESS
             - ACCOUNT_BUSY
+            - EVENT_NOT_FOUND
             - INSUFFICIENT_FUNDS
             - ACCOUNT_NOT_OPERATIONAL
         transferId: {type: string, format: uuid, description: Solo si la transferencia quedó rechazada}

@@ -64,6 +64,14 @@ public class R2dbcOutboxRepository implements OutboxRepository {
                 .flatMap(rows -> Rows.requireExactly(eventIds.size(), rows, "marcar los eventos publicados"));
     }
 
+    @Override
+    public Mono<Boolean> markPending(UUID eventId) {
+        return database.sql("UPDATE outbox_event SET published_at = NULL WHERE event_id = :id")
+                .bind("id", eventId)
+                .fetch().rowsUpdated()
+                .map(rows -> rows == 1);
+    }
+
     // El contrato del evento se escribe a mano para que renombrar un campo Java no lo cambie sin querer.
     private static Map<String, String> payloadOf(DomainEvent event) {
         if (event instanceof TransferCompleted completed) {

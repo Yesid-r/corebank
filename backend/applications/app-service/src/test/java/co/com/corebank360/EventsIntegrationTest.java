@@ -11,6 +11,7 @@ import co.com.corebank360.model.event.gateways.OutboxRepository;
 import co.com.corebank360.model.shared.AccountId;
 import co.com.corebank360.model.shared.Money;
 import co.com.corebank360.model.shared.TransferId;
+import co.com.corebank360.usecase.event.RepublishEventUseCase;
 import com.rabbitmq.client.Channel;
 import com.rabbitmq.client.Connection;
 import com.rabbitmq.client.ConnectionFactory;
@@ -38,11 +39,12 @@ import org.testcontainers.rabbitmq.RabbitMQContainer;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
-/** El camino de un evento desde Outbox hasta una cola, con PostgreSQL y RabbitMQ reales. */
-@SpringBootTest(properties = {"outbox.poll-interval=100ms", "outbox.retry-interval=300ms"})
+/** El camino de un evento desde Outbox hasta la auditoría, con PostgreSQL y RabbitMQ reales. */
+@SpringBootTest(properties = {"outbox.poll-interval=100ms", "outbox.retry-interval=300ms",
+        "app.async.app.retry-delay=200", "app.async.app.max-retries=2"})
 @DirtiesContext
 @Timeout(120)
-class OutboxPublishingIntegrationTest {
+class EventsIntegrationTest {
     private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:18-alpine");
     private static final RabbitMQContainer RABBIT = new RabbitMQContainer("rabbitmq:4.4.2-management-alpine");
     private static final String QUEUE = "cola-de-prueba";
@@ -50,6 +52,8 @@ class OutboxPublishingIntegrationTest {
 
     @Autowired
     private OutboxRepository outbox;
+    @Autowired
+    private RepublishEventUseCase republishEvent;
     private Connection connection;
     private Channel channel;
 
@@ -80,6 +84,17 @@ class OutboxPublishingIntegrationTest {
         channel.exchangeDeclare("domainEvents", "topic", true);
         channel.queueDeclare(QUEUE, true, false, false, null);
         channel.queueBind(QUEUE, "domainEvents", "transfer.completed");
+        channel.queueDeclare("corebank360.deadLetters", true, false, false, null);
+        waitUntil(this::theConsumerIsReady);
+    }
+
+    // Preguntar por una cola que no existe cierra el canal, por eso se usa uno aparte.
+    private boolean theConsumerIsReady() {
+        try {
+            return connection.createChannel().consumerCount("corebank360.subsEvents") > 0;
+        } catch (java.io.IOException e) {
+            return false;
+        }
     }
 
     @AfterEach
@@ -120,13 +135,60 @@ class OutboxPublishingIntegrationTest {
     @Test
     void anEventThatNoQueueReceivesStaysPending() throws Exception {
         channel.queueUnbind(QUEUE, "domainEvents", "transfer.completed");
+        channel.queueUnbind("corebank360.subsEvents", "domainEvents", "transfer.completed");
         TransferCompleted event = saveEvent();
         Thread.sleep(2_000);
         assertTrue(isPending(event));
 
-        channel.queueBind(QUEUE, "domainEvents", "transfer.completed");
+        channel.queueBind("corebank360.subsEvents", "domainEvents", "transfer.completed");
 
         waitUntil(() -> isPublished(event));
+    }
+
+    @Test
+    void theSameEventDeliveredTwiceLeavesOneAuditRecord() throws Exception {
+        TransferCompleted event = saveEvent();
+        waitUntil(() -> audited(event) == 1);
+
+        GetResponse copy = nextMessage();
+        for (int i = 0; i < 5; i++) {
+            channel.basicPublish("domainEvents", "transfer.completed", copy.getProps(), copy.getBody());
+        }
+        // Un evento posterior ya auditado y la cola vacía muestran que las copias también pasaron.
+        TransferCompleted later = saveEvent();
+        waitUntil(() -> audited(later) == 1);
+        waitUntil(() -> depthOf("corebank360.subsEvents") == 0);
+
+        assertEquals(1, audited(event));
+    }
+
+    @Test
+    void anEventThatAlwaysFailsWaitsInTheDeadLetterQueueUntilItIsSentAgain() throws Exception {
+        channel.queuePurge("corebank360.deadLetters");
+        owner.execute("REVOKE INSERT ON audit_record FROM corebank_api_role");
+        TransferCompleted event = saveEvent();
+        try {
+            waitUntil(() -> depthOf("corebank360.deadLetters") == 1);
+            assertEquals(0, count("processed_event WHERE event_id = ?", event));
+        } finally {
+            owner.execute("GRANT INSERT ON audit_record TO corebank_api_role");
+        }
+        GetResponse dead = channel.basicGet("corebank360.deadLetters", true);
+        assertEquals(event.eventId().toString(),
+                JsonMapper.shared().readTree(dead.getBody()).get("eventId").asString());
+
+        republishEvent.republish(event.eventId()).block();
+
+        waitUntil(() -> audited(event) == 1);
+    }
+
+    @Test
+    void aMessageThatCannotBeReadIsKept() throws Exception {
+        channel.queuePurge("corebank360.deadLetters");
+
+        channel.basicPublish("domainEvents", "transfer.completed", null, "esto no es JSON".getBytes());
+
+        waitUntil(() -> depthOf("corebank360.deadLetters") == 1);
     }
 
     @Test
@@ -140,6 +202,22 @@ class OutboxPublishingIntegrationTest {
                         Money.cop("80.00"), Instant.now());
         outbox.save(event).block();
         return event;
+    }
+
+    private static int audited(TransferCompleted event) {
+        return count("audit_record WHERE event_id = ?", event);
+    }
+
+    private static int count(String from, TransferCompleted event) {
+        return owner.queryForObject("SELECT count(*) FROM " + from, Integer.class, event.eventId());
+    }
+
+    private long depthOf(String queue) {
+        try {
+            return channel.messageCount(queue);
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
     }
 
     private GetResponse nextMessage() throws Exception {

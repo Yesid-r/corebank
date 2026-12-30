@@ -92,7 +92,9 @@ La garantía es **al menos una vez**. El publicador puede caerse entre publicar 
 - Un evento se marca publicado solo si RabbitMQ confirma y alguna cola lo recibió. Si no, queda pendiente y se intenta cada 10 segundos.
 - Sin RabbitMQ la API sigue sana. Se vigila con la métrica `corebank.outbox.events{result}`.
 - Con varias instancias el orden no está garantizado. Ningún consumidor debe depender de él.
-- Tras agotar los reintentos, el mensaje va a una cola de mensajes fallidos (DLQ).
+- Un mensaje que falla se intenta 3 veces más, cada 5 segundos. Después queda en `corebank360.deadLetters`, visible en la consola de RabbitMQ.
+- Corregida la causa, un operador lo envía otra vez con `POST /api/v1/events/{eventId}/republish`. Sale desde Outbox con el mismo identificador.
+- La auditoría (`audit_record`) es el primer consumidor. Solo se puede agregar y leer.
 
 ## Seguridad
 

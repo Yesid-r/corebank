@@ -24,6 +24,7 @@ import co.com.corebank360.model.transfer.TransferOrder;
 import co.com.corebank360.usecase.account.GetBalanceUseCase;
 import co.com.corebank360.usecase.account.OpenAccountUseCase;
 import co.com.corebank360.usecase.customer.RegisterCustomerUseCase;
+import co.com.corebank360.usecase.event.RepublishEventUseCase;
 import co.com.corebank360.usecase.ledger.ListMovementsUseCase;
 import co.com.corebank360.usecase.transfer.ExecuteTransferUseCase;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -83,6 +84,8 @@ class ApiTest {
     private GetBalanceUseCase getBalance;
     @MockitoBean
     private ListMovementsUseCase listMovements;
+    @MockitoBean
+    private RepublishEventUseCase republishEvent;
 
     @Test
     void aCompletedTransferIsCreatedInTheNameOfTheCaller() {
@@ -94,6 +97,21 @@ class ApiTest {
                 .jsonPath("$.createdAt").isEqualTo("2026-12-29T10:15:30.123456Z");
         verify(executeTransfer).execute(argThat(command ->
                 command.identitySubject().equals("ana") && command.order().equals(ORDER)));
+    }
+
+    @Test
+    void onlyAnOperatorSendsAnEventAgain() {
+        var event = UuidV7.next();
+        when(republishEvent.republish(event)).thenReturn(Mono.empty());
+
+        republishAs("customer", event).expectStatus().isForbidden();
+        verifyNoInteractions(republishEvent);
+        republishAs("operator", event).expectStatus().isAccepted();
+    }
+
+    private WebTestClient.ResponseSpec republishAs(String role, java.util.UUID event) {
+        return client.mutateWith(mockJwt().authorities(new SimpleGrantedAuthority("ROLE_" + role)))
+                .post().uri("/api/v1/events/{id}/republish", event).exchange();
     }
 
     @Test

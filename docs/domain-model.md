@@ -64,6 +64,8 @@ Viven en `domain/model`, en el paquete `gateways` de cada concepto. Los implemen
 | `IdempotencyRepository` | Reservar la clave y leer el resultado original | `r2dbc-postgresql` |
 | `OutboxRepository` | Guardar, tomar y marcar eventos | `r2dbc-postgresql` |
 | `ReconciliationRepository` | Comparar saldos y ledger en una consulta | `r2dbc-postgresql` |
+| `ProcessedEventRepository` | Recordar qué eventos ya produjeron efecto | `r2dbc-postgresql` |
+| `AuditRepository` | Agregar constancias | `r2dbc-postgresql` |
 | `EventsGateway` | Publicar un evento | `async-event-bus` |
 
 ## Objetos de valor
