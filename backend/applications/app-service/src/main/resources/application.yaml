@@ -1,6 +1,22 @@
+server:
+  # Solo este computador. Abrirla a la red es una decisión explícita.
+  address: "${SERVER_ADDRESS:127.0.0.1}"
+  port: "${SERVER_PORT:8080}"
 spring:
   application:
     name: "corebank360"
+  reactor:
+    # Lleva la traza de un hilo a otro. Sin esto, los logs la pierden en cuanto responde PostgreSQL.
+    context-propagation: auto
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          # La dirección de las llaves va aparte para que la API inicie aunque Keycloak no responda.
+          issuer-uri: "${IDENTITY_ISSUER:http://localhost:8081/realms/corebank}"
+          jwk-set-uri: "${IDENTITY_ISSUER:http://localhost:8081/realms/corebank}/protocol/openid-connect/certs"
+          audiences: "corebank-api"
+          jws-algorithms: "RS256"
   devtools:
     add-properties: false
 adapters:
@@ -14,3 +30,43 @@ adapters:
     pool-size: 15
     acquire-timeout: "5s"
     lock-timeout: "2s"
+management:
+  endpoints:
+    web:
+      exposure:
+        include: "health"
+  endpoint:
+    health:
+      probes:
+        enabled: true
+  observations:
+    enable:
+      spring.security: false # Cinco tramos por solicitud que no ayudan a diagnosticar.
+  # Sin el perfil telemetry nadie recibe los datos; la traza sigue apareciendo en los logs.
+  otlp:
+    metrics:
+      export:
+        enabled: false
+cors:
+  allowed-origins: "${CORS_ORIGINS:http://localhost:4200}"
+---
+# Envía trazas y métricas al Grafana local: docker compose --profile telemetry up -d
+spring:
+  config:
+    activate:
+      on-profile: telemetry
+management:
+  tracing:
+    sampling:
+      probability: 1.0 # Todas las solicitudes. En producción se guarda una parte.
+  opentelemetry:
+    tracing:
+      export:
+        otlp:
+          endpoint: "${TELEMETRY_URL:http://localhost:4318}/v1/traces"
+  otlp:
+    metrics:
+      export:
+        enabled: true
+        url: "${TELEMETRY_URL:http://localhost:4318}/v1/metrics"
+        step: "10s"

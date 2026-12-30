@@ -2,8 +2,10 @@ package co.com.corebank360.r2dbc;
 
 import co.com.corebank360.model.account.Account;
 import co.com.corebank360.model.account.AccountNumber;
+import co.com.corebank360.model.account.AccountNumberTakenException;
 import co.com.corebank360.model.account.AccountStatus;
 import co.com.corebank360.model.account.AccountType;
+import co.com.corebank360.model.account.Balance;
 import co.com.corebank360.model.account.gateways.AccountRepository;
 import co.com.corebank360.model.shared.AccountId;
 import co.com.corebank360.model.shared.BusinessException;
@@ -11,6 +13,7 @@ import co.com.corebank360.model.shared.CustomerId;
 import co.com.corebank360.model.shared.ErrorCode;
 import co.com.corebank360.model.shared.Money;
 import io.r2dbc.spi.Readable;
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.Currency;
 import java.util.UUID;
@@ -37,6 +40,41 @@ public class R2dbcAccountRepository implements AccountRepository {
                 .bind("id", id.value())
                 .map(R2dbcAccountRepository::toAccount)
                 .one();
+    }
+
+    @Override
+    public Mono<Balance> balanceOf(AccountId id) {
+        return database.sql("""
+                        SELECT b.balance, a.currency, b.updated_at
+                        FROM account_balance b
+                        JOIN account a USING (account_id)
+                        WHERE account_id = :id
+                        """)
+                .bind("id", id.value())
+                .map(row -> new Balance(id, new Money(row.get("balance", BigDecimal.class),
+                        Currency.getInstance(row.get("currency", String.class))), row.get("updated_at", Instant.class)))
+                .one();
+    }
+
+    @Override
+    public Mono<Void> open(Account account) {
+        return database.sql("""
+                        INSERT INTO account (account_id, customer_id, account_number, type, currency, status, created_at)
+                        VALUES (:id, :customer, :number, :type, :currency, :status, :createdAt)
+                        """)
+                .bind("id", account.id().value())
+                .bind("customer", account.customerId().value())
+                .bind("number", account.number().value())
+                .bind("type", account.type().name())
+                .bind("currency", account.currency().getCurrencyCode())
+                .bind("status", account.status().name())
+                .bind("createdAt", account.createdAt())
+                .then()
+                .onErrorMap(error -> PostgresErrors.isDuplicate(error, "account_account_number_key"),
+                        error -> new AccountNumberTakenException())
+                .then(database.sql("INSERT INTO account_balance (account_id) VALUES (:id)")
+                        .bind("id", account.id().value())
+                        .then());
     }
 
     // El orden lo decide PostgreSQL. Ordenar en Java sería un error: compara los UUID de otra forma.

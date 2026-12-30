@@ -1,0 +1,151 @@
+{
+  "realm": "corebank",
+  "enabled": true,
+  "displayName": "CoreBank 360",
+  "sslRequired": "external",
+  "registrationAllowed": false,
+  "bruteForceProtected": true,
+  "accessTokenLifespan": 300,
+  "defaultSignatureAlgorithm": "RS256",
+  "roles": {
+    "realm": [
+      {
+        "name": "customer",
+        "description": "Usa sus propias cuentas"
+      },
+      {
+        "name": "operator",
+        "description": "Registra clientes y abre cuentas"
+      }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "corebank-web",
+      "name": "Aplicación web",
+      "enabled": true,
+      "publicClient": true,
+      "protocol": "openid-connect",
+      "implicitFlowEnabled": false,
+      "serviceAccountsEnabled": false,
+      "fullScopeAllowed": true,
+      "defaultClientScopes": [
+        "basic",
+        "roles"
+      ],
+      "optionalClientScopes": [],
+      "protocolMappers": [
+        {
+          "name": "audiencia-corebank-api",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "corebank-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        }
+      ],
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": [
+        "http://localhost:4200/*"
+      ],
+      "webOrigins": [
+        "http://localhost:4200"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256"
+      }
+    },
+    {
+      "clientId": "corebank-terminal",
+      "name": "Pruebas desde la terminal",
+      "description": "Solo para el entorno local: pide el token con usuario y contraseña",
+      "enabled": true,
+      "publicClient": true,
+      "protocol": "openid-connect",
+      "implicitFlowEnabled": false,
+      "serviceAccountsEnabled": false,
+      "fullScopeAllowed": true,
+      "defaultClientScopes": [
+        "basic",
+        "roles"
+      ],
+      "optionalClientScopes": [],
+      "protocolMappers": [
+        {
+          "name": "audiencia-corebank-api",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "corebank-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        }
+      ],
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": true
+    }
+  ],
+  "users": [
+    {
+      "id": "0197f000-0000-7000-8000-000000000001",
+      "username": "ana",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Ana",
+      "lastName": "Ficticio",
+      "email": "ana@example.com",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${DEMO_USERS_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "customer"
+      ]
+    },
+    {
+      "id": "0197f000-0000-7000-8000-000000000002",
+      "username": "luis",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Luis",
+      "lastName": "Ficticio",
+      "email": "luis@example.com",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${DEMO_USERS_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "customer"
+      ]
+    },
+    {
+      "id": "0197f000-0000-7000-8000-000000000003",
+      "username": "operador",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Operador",
+      "lastName": "Ficticio",
+      "email": "operador@example.com",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${DEMO_USERS_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "operator"
+      ]
+    }
+  ]
+}

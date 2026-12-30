@@ -39,5 +39,24 @@ services:
     depends_on:
       flyway: {condition: service_completed_successfully}
 
+  # Emite los tokens. Importa el realm de ejemplo y sus usuarios ficticios cada vez que se crea.
+  keycloak:
+    image: keycloak/keycloak:26.8.4
+    command: start-dev --import-realm
+    environment:
+      KC_HOSTNAME: http://localhost:8081
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?define KEYCLOAK_ADMIN_PASSWORD en .env}
+      DEMO_USERS_PASSWORD: ${DEMO_USERS_PASSWORD:?define DEMO_USERS_PASSWORD en .env}
+    ports: ["127.0.0.1:8081:8080"]
+    volumes: ["./identity:/opt/keycloak/data/import:ro"]
+
+  # Opcional y pesado (unos 4 GB): docker compose --profile telemetry up -d
+  # Grafana en http://localhost:3000, con trazas y métricas de la API.
+  telemetry:
+    image: grafana/otel-lgtm:0.44.0
+    profiles: ["telemetry"]
+    ports: ["127.0.0.1:3000:3000", "127.0.0.1:4318:4318"]
+
 volumes:
   postgres-data:

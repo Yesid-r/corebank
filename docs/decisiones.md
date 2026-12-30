@@ -118,7 +118,7 @@ Cada una responde tres cosas: qué se hizo, por qué, y qué pasaría con la opc
 
 ## 15. Pruebas de mutación solo en el dominio
 
-**Qué:** Pitest cambia el código a propósito (por ejemplo, `>` por `>=`) y revisa si alguna prueba lo nota. Se usa en `model` y `usecase`, no en el adaptador de PostgreSQL.
+**Qué:** Pitest cambia el código a propósito (por ejemplo, `>` por `>=`) y revisa si alguna prueba lo nota. Se usa en `model` y `usecase`, no en la API ni en el adaptador de PostgreSQL.
 
 **Por qué:** la cobertura dice qué líneas se ejecutaron. La mutación dice si las pruebas se darían cuenta de un error. En el adaptador, cada cambio arrancaría su propio PostgreSQL y tardaría demasiado.
 
@@ -131,3 +131,211 @@ Cada una responde tres cosas: qué se hizo, por qué, y qué pasaría con la opc
 **Por qué:** bloquear al cliente pondría en fila todas las operaciones de todas sus cuentas. El costo es pequeño: una transferencia que ya empezó puede terminar aunque bloqueen al cliente en ese instante. Para detener el dinero de inmediato se bloquea la cuenta.
 
 **La opción obvia:** bloquearlo todo por seguridad. El sistema se vuelve lento sin evitar pérdidas.
+
+## 17. Una migración publicada no se edita
+
+**Qué:** el cambio en `idempotency_record` está en `V3`, aunque era más corto corregir `V1`.
+
+**Por qué:** la versión 0.1.0 ya se publicó. Quien la instaló tiene `V1` aplicada, y Flyway se detiene si el archivo cambia. Agregar una migración lleva a todos al mismo punto.
+
+**La opción obvia:** editar `V1`. Funciona en una base de datos nueva y falla en todas las que ya existen.
+
+## 18. Abrir una cuenta también es idempotente
+
+**Qué:** la apertura usa una clave, igual que la transferencia.
+
+**Por qué:** una cuenta puede nacer con dinero. Si la respuesta se pierde y el operador repite, sin clave habría dos cuentas y el doble de fondos.
+
+**La opción obvia:** proteger solo las transferencias, porque "ahí es donde se mueve el dinero".
+
+## 19. Guardar y atender el error, en vez de consultar antes
+
+**Qué:** el registro no pregunta si el cliente existe. Lo guarda, y una restricción única de PostgreSQL rechaza el duplicado.
+
+**Por qué:** entre la consulta y el guardado cabe otra solicitud. Una prueba registra a la misma persona 10 veces a la vez: una se guarda y nueve reciben `CUSTOMER_ALREADY_EXISTS`.
+
+**La opción obvia:** `if (existe) error; else guardar`. Pasa todas las pruebas que hacen una solicitud a la vez.
+
+## 20. Números de cuenta al azar
+
+**Qué:** cada cuenta recibe doce dígitos aleatorios. Si el número ya existe, se genera otro y se repite la transacción.
+
+**Por qué:** es la misma razón del ADR-006: un consecutivo revela cuántas cuentas hay y permite adivinar la siguiente. No lleva dígito de verificación porque nadie lo escribe a mano todavía: las transferencias usan el identificador.
+
+**La opción obvia:** `MAX(numero) + 1`. Además de predecible, dos aperturas simultáneas obtienen el mismo número.
+
+## 21. Los datos personales no llegan a los logs
+
+**Qué:** al imprimir un cliente, un documento o una cuenta, el texto oculta los datos. El error de cliente duplicado tampoco conserva el mensaje original de PostgreSQL, que incluye el número de documento.
+
+**Por qué:** los logs los lee mucha más gente que la base de datos, y se copian a otros sistemas.
+
+**La opción obvia:** confiar en que nadie escriba `log.info(cliente)`. Un `record` de Java imprime todos sus campos de forma automática.
+
+## 22. El contrato de la API se escribe a mano y una prueba lo vigila
+
+**Qué:** el contrato es `openapi.yaml`, un archivo que la API publica en `/openapi.yaml`. Una prueba lo descarga y lo compara con el código: rutas, campos y códigos de error.
+
+**Por qué:** quien consume la API lee el contrato, no el código. Escribirlo obliga a pensar en esa persona, y un cambio se ve claro al revisarlo.
+
+**La opción obvia:** generar el contrato con anotaciones. Siempre coincide con el código, y por eso también publica los errores: si alguien renombra un campo, el contrato cambia sin que nadie lo note.
+
+**Su límite:** la prueba compara nombres, no los tipos ni los formatos de cada campo.
+
+## 23. Los errores salen por un solo lugar
+
+**Qué:** `ProblemHandler` convierte cualquier error en Problem Details (RFC 9457), venga de un controlador, de un filtro o de una ruta que no existe. Cada respuesta trae un `code` estable.
+
+**Por qué:** un programa decide con `code`; el texto es para personas y puede cambiar. Un error que no esperábamos responde "Ocurrió un error inesperado" y su detalle queda solo en el log.
+
+**Un detalle útil:** el `switch` que asigna el estado HTTP no tiene rama por defecto. Si alguien agrega un código de error y olvida su estado, el proyecto no compila.
+
+**La opción obvia:** un `try/catch` en cada controlador, o devolver el mensaje de la excepción. Ese mensaje puede contener nombres de tablas o servidores.
+
+## 24. El dinero viaja como texto
+
+**Qué:** el JSON lleva `"amount": "150000.00"`, con comillas.
+
+**Por qué:** JavaScript guarda los números en binario. `0.1 + 0.2` da `0.30000000000000004`, y un número de más de 15 cifras puede cambiar al leerlo. Como texto, llega igual que salió.
+
+**La opción obvia:** `"amount": 150000.00`. Funciona con los importes de las pruebas y falla con los grandes.
+
+## 25. La API estuvo cerrada antes de tener seguridad
+
+**Qué:** en CB-006, la API ya exigía una identidad y solo un modo local aceptaba una de prueba. CB-007 borró ese modo y puso Keycloak en su lugar. Los controladores no cambiaron.
+
+**Por qué:** si olvidábamos algo, el resultado era una API que no responde, no una API abierta. La API solo escucha en este computador, salvo que se configure otra cosa.
+
+**La opción obvia:** dejarla abierta "por ahora". Ese ahora suele llegar a producción.
+
+## 26. El orden de los filtros importa
+
+**Qué:** primero las cabeceras de seguridad, luego CORS y al final la identidad.
+
+**Qué pasó:** en la primera versión, la respuesta 401 salía sin cabeceras de seguridad. Una prueba lo mostró. El mismo orden habría impedido usar la API desde Angular: el navegador pregunta primero con `OPTIONS`, sin token, y habría recibido un 401.
+
+**La opción obvia:** no declarar el orden y confiar en el que use Spring.
+
+## 27. Comprobar para quién es el token
+
+**Qué:** la API revisa la firma, el vencimiento, quién emitió el token y su audiencia, es decir, para qué API se emitió. También fija el algoritmo de firma en RS256.
+
+**Por qué:** Keycloak firma los tokens de todas las aplicaciones con la misma llave. Sin revisar la audiencia, un token emitido para otra aplicación, quizá menos cuidada, abriría el banco.
+
+**Cómo se comprobó:** una prueba parte de un token válido y le cambia una sola cosa cada vez: vencido, de otro emisor, para otra API, firmado por otro, sin firma. Todos reciben 401.
+
+**La opción obvia:** revisar que la firma sea válida. Es lo primero que muestran los tutoriales, y el token de la otra aplicación también tiene una firma válida.
+
+## 28. El rol abre la puerta, el caso de uso revisa la cuenta
+
+**Qué:** el rol dice qué puede hacer alguien: `operator` abre cuentas y `customer` transfiere. De quién es cada cuenta lo comprueba el caso de uso con la base de datos.
+
+**Por qué:** todos los clientes tienen el mismo rol. Si solo revisáramos el rol, cualquier cliente podría mover el dinero de otro. Es el primer riesgo de la lista de OWASP para API, donde se llama BOLA.
+
+**Una ruta sin regla queda bloqueada.** Si alguien crea una y olvida decir quién la usa, responde 403.
+
+## 29. No poder comprobar un token no es un token malo
+
+**Qué:** si Keycloak no responde y faltan sus llaves públicas, la API responde 503 y no deja entrar a nadie.
+
+**Qué pasó:** la primera versión respondía 500, porque Spring trata ese caso como un error inesperado. Una prueba con las llaves desconectadas lo mostró.
+
+**Por qué no 401:** un 401 le dice a la aplicación que la sesión terminó. Una falla de un minuto cerraría la sesión de todos los clientes.
+
+## 30. Un cliente de Keycloak para la web y otro para la terminal
+
+**Qué:** la web usará el flujo con código y PKCE, donde la contraseña solo se escribe en la página de Keycloak. Para probar con `curl` hay otro cliente, que cambia usuario y contraseña por un token.
+
+**Por qué:** ese segundo flujo es cómodo, pero la aplicación ve la contraseña, y OAuth 2.1 lo elimina. Aquí existe solo en el realm de ejemplo.
+
+**Los tokens no llevan nombre ni correo.** La API no los necesita, y un token termina copiado en muchos sitios.
+
+## 31. Paginar con un cursor
+
+**Qué:** cada página de movimientos dice cuál fue su último movimiento, y la siguiente empieza justo después.
+
+**Por qué, primero lo correcto:** con `OFFSET 20`, "la segunda página" significa "salta 20". Si llega un movimiento mientras lees, todo se corre un puesto y el último de la página 1 aparece otra vez en la 2. Una prueba lee de a 3 mientras llegan 60 movimientos nuevos: los 40 que ya estaban salen una sola vez.
+
+**Y también es más rápido.** Medido en PostgreSQL 18 con un millón de líneas repartidas en mil cuentas, para leer 20 movimientos antiguos:
+
+| Forma | Bloques leídos | Tiempo |
+|---|---|---|
+| `OFFSET 900` | 1.011 | 1,30 ms |
+| Cursor, sin el índice nuevo | 265 | 1,29 ms |
+| Cursor, con el índice nuevo | 23 | 0,05 ms |
+
+`OFFSET` lee y descarta todo lo anterior, así que empeora con cada página. El cursor cuesta lo mismo en la primera que en la última.
+
+**La opción obvia:** `LIMIT 20 OFFSET 20`. Con 50 filas de prueba no se nota ninguno de los dos problemas.
+
+**Lo que se pierde:** no se puede saltar a "la página 7", solo a la siguiente.
+
+## 32. Ordenar por el número de línea, no por la fecha
+
+**Qué:** el extracto se ordena por el número que PostgreSQL asigna a cada línea del ledger.
+
+**Por qué:** dos movimientos pueden tener la misma fecha, y entonces el orden es ambiguo y el cursor puede saltarse uno. El número es único.
+
+**La trampa:** en general, un número menor puede confirmarse después que uno mayor, y un lector lo perdería. Aquí no pasa dentro de una cuenta, porque quien escribe la tiene bloqueada (ADR-002) y pide el número con el bloqueo puesto. Si algún día se escribe en el ledger sin ese bloqueo, esta paginación deja de ser segura.
+
+**El número no sale de la base de datos** (ADR-006): el cursor que ve el cliente es el identificador del asiento, un UUID.
+
+## 33. Una sola comprobación de propiedad
+
+**Qué:** `AccountOwnership` comprueba que la cuenta es de quien llama, y la usan la transferencia, el saldo y los movimientos.
+
+**Por qué:** es la regla de seguridad más importante de la API. Copiada en cada caso de uso, un día alguien corrige dos copias y olvida la tercera.
+
+**La opción obvia:** copiarla, porque son pocas líneas. Con la primera copia todavía no se nota; con la tercera, ya hay que buscarlas.
+
+## 34. Un identificador que sigue la solicitud
+
+**Qué:** cada solicitud tiene un identificador de traza. Aparece en los logs y en las respuestas de error, como `traceId`.
+
+**Por qué:** cuando alguien dice "me falló una transferencia", ese dato lleva directo a su solicitud. Sin él hay que adivinar por la hora.
+
+**Lo difícil con WebFlux:** en una aplicación tradicional, un hilo atiende la solicitud completa y el identificador se guarda en ese hilo. Aquí la solicitud entra por un hilo y termina en otro, el que recibe la respuesta de PostgreSQL. `context-propagation: auto` lo lleva de uno a otro. Una prueba lo comprueba, y falla si se quita esa opción.
+
+**Su límite:** los logs internos del driver de PostgreSQL no llevan el identificador, porque se escriben fuera de Reactor.
+
+**La opción obvia:** guardar un UUID en el `MDC` al recibir la solicitud. Funciona hasta el primer cambio de hilo; después falta o, peor, aparece el de otra persona.
+
+## 35. Una línea por solicitud, sin copiar lo que llega
+
+**Qué:** el log anota el método, la ruta declarada, el estado y la duración: `GET /api/v1/accounts/{accountId}/balance 200 OK 26 ms`.
+
+**Por qué la ruta declarada:** la recibida la escribe quien llama, y puede traer datos personales o texto pensado para engañar a quien lee el log.
+
+**La opción obvia:** anotar la solicitud completa "para depurar". Así llegan los documentos y los tokens a los logs.
+
+## 36. Contar errores por código, nunca por cliente
+
+**Qué:** hay una métrica con los errores por código y otra con las transacciones repetidas por un deadlock. Spring agrega la duración de las solicitudes y el uso del pool de conexiones.
+
+**Por qué:** cada valor distinto de una etiqueta crea una serie nueva en la base de métricas. Los códigos son unas veinte series; los clientes pueden ser miles, y agotan su memoria.
+
+**Para una pregunta sobre un cliente** se usan los logs y las trazas.
+
+## 37. La API envía sus métricas, nadie entra a buscarlas
+
+**Qué:** se usa OpenTelemetry, que envía trazas y métricas. Se quitó la dirección `/actuator/prometheus` que propone el scaffold.
+
+**Por qué:** esa dirección tendría que quedar abierta o necesitar otra credencial, y muestra rutas, errores y volumen de uso. OpenTelemetry además es un estándar: cambiar Grafana por otra herramienta no toca el código.
+
+**La opción obvia:** dejar `/actuator/prometheus` pública "porque son solo métricas".
+
+## 38. Probar al vigilante
+
+**Qué:** una prueba bloquea a propósito un hilo de los que atienden solicitudes y exige que BlockHound lo detecte.
+
+**Por qué:** BlockHound avisa haciendo fallar otras pruebas. Si una actualización lo desactivara, todas pasarían igual y nadie lo sabría. El silencio de una alarma puede significar que todo va bien o que está desconectada.
+
+## 39. El reloj también puede retroceder
+
+**Qué:** la fecha de registro de un asiento nunca es anterior a la del último asiento de las mismas cuentas. Si el reloj marca menos, se usa esa última fecha.
+
+**Por qué:** los servidores corrigen su reloj contra una referencia, y a veces la corrección es hacia atrás. Dos movimientos podían quedar con las fechas al revés de como ocurrieron, y una consulta del saldo en una fecha pasada daría un resultado que nunca existió.
+
+**Cómo se descubrió:** una prueba falló solo algunas veces. Repetirla hasta que pasara habría escondido el problema. Las fechas guardadas mostraron que el reloj de Docker en Windows había retrocedido casi un segundo.
+
+**Lo que se aprende:** el orden lo da el bloqueo de la cuenta, no el reloj. Por eso el extracto se pagina por número de línea y no por fecha.

@@ -47,7 +47,7 @@ Una cuenta nace en cero. Si se abre con fondos ficticios, se registra un asiento
 ### Fechas, retroactivos y reversos
 
 - En una transferencia, `effective_at` y `recorded_at` son iguales.
-- `recorded_at` se toma con `clock_timestamp()` **después** de obtener los bloqueos. Con `now()` se registraría el inicio de la transacción, y una que esperó mucho parecería anterior a la que la hizo esperar.
+- `recorded_at` se toma con `clock_timestamp()` **después** de obtener los bloqueos. Con `now()` se registraría el inicio de la transacción, y una que esperó mucho parecería anterior a la que la hizo esperar. Si el reloj retrocedió, se usa la fecha del último asiento de esas cuentas.
 - Solo los reversos y ajustes internos pueden tener `effective_at` en el pasado. Nunca en el futuro.
 - Un retroactivo puede dejar negativo un saldo **histórico**. Se acepta; RN-04 protege el saldo operativo.
 - Un reverso que dejaría sin fondos al destinatario se rechaza y pasa a revisión manual.
@@ -63,7 +63,8 @@ K debe ser anterior a cualquier transacción que siga abierta. De lo contrario, 
 ### Idempotencia
 
 - La cabecera `Idempotency-Key` es obligatoria en `POST /transfers`, y su alcance es el cliente autenticado.
-- La huella es SHA-256 de origen, destino, importe normalizado a 2 decimales y moneda.
+- Abrir una cuenta sigue la misma regla, porque puede registrar dinero.
+- En una transferencia, la huella es SHA-256 de origen, destino, importe normalizado a 2 decimales y moneda.
 - No hay estado `IN_PROGRESS`. El motivo está en el [ADR-004](adr/ADR-004-idempotencia.md).
 - La retención publicada es de 30 días. En el laboratorio no se purga.
 
@@ -87,5 +88,20 @@ K debe ser anterior a cualquier transacción que siga abierta. De lo contrario, 
 | Misma clave con otra solicitud | 422 `IDEMPOTENCY_KEY_REUSED` | No |
 | La solicitud original sigue en curso | 409 | No |
 | Cuenta muy disputada, se agotó la espera | 503 con `Retry-After` | No |
+
+## Resultados al registrar clientes y abrir cuentas
+
+| Situación | HTTP |
+|---|---|
+| Cliente o cuenta creados, o repetición de una apertura | 201 |
+| Datos del cliente o de la cuenta inválidos | 400 `INVALID_CUSTOMER`, `INVALID_ACCOUNT` |
+| Cliente inexistente | 404 `CUSTOMER_NOT_FOUND` |
+| Cliente que no está `ACTIVE` | 403 `CUSTOMER_NOT_OPERATIONAL` |
+| Documento o identidad ya registrados | 409 `CUSTOMER_ALREADY_EXISTS` |
+| Misma clave con otra solicitud | 422 `IDEMPOTENCY_KEY_REUSED` |
+
+Sin un token válido, la API responde 401 `UNAUTHENTICATED`; con un rol que no corresponde, 403 `FORBIDDEN`. Registrar clientes y abrir cuentas es del rol `operator`; transferir y consultar una cuenta, del rol `customer`. Consultar una cuenta ajena responde 404 `ACCOUNT_NOT_FOUND`, igual que una inexistente; un cursor o un tamaño de página inválido, 400 `INVALID_QUERY`. Si no se pueden obtener las llaves de Keycloak, nadie entra: 503 `IDENTITY_UNAVAILABLE`. Una solicitud que no se entiende recibe 400 `INVALID_REQUEST`.
+
+## Repetir después de un rechazo
 
 Un rechazo guardado también es idempotente. Si el cliente recibe fondos y quiere volver a intentarlo, usa una clave nueva.

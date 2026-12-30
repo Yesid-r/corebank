@@ -2,3 +2,26 @@
 dependencies {
 	implementation 'org.reactivecommons.utils:object-mapper:0.1.0'
 }
+
+// Flyway y JDBC solo existen en las pruebas: la API no los lleva (ADR-003)
+dependencies {
+    testImplementation 'org.springframework.boot:spring-boot-starter-webflux-test'
+    testImplementation 'org.springframework.boot:spring-boot-starter-opentelemetry-test'
+    testImplementation 'org.testcontainers:testcontainers-postgresql'
+    testImplementation 'org.flywaydb:flyway-core'
+    testImplementation 'org.springframework:spring-jdbc'
+    testRuntimeOnly 'org.flywaydb:flyway-database-postgresql'
+    testRuntimeOnly 'org.postgresql:postgresql'
+}
+
+tasks.named('test') {
+    def migrations = rootProject.file('../database/migrations')
+    inputs.dir(migrations)
+    systemProperty 'corebank.migrations', migrations.absolutePath
+    def realm = rootProject.file('../identity/corebank-realm.json')
+    inputs.file(realm)
+    systemProperty 'corebank.realm', realm.absolutePath
+}
+
+// Las pruebas de mutación se quedan en el dominio: aquí cada mutación iniciaría Spring otra vez.
+tasks.matching { it.name == 'pitest' }.configureEach { enabled = false }

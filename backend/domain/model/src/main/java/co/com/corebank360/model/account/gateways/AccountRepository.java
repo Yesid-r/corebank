@@ -1,6 +1,8 @@
 package co.com.corebank360.model.account.gateways;
 
 import co.com.corebank360.model.account.Account;
+import co.com.corebank360.model.account.AccountNumberTakenException;
+import co.com.corebank360.model.account.Balance;
 import co.com.corebank360.model.shared.AccountId;
 import co.com.corebank360.model.shared.Money;
 import reactor.core.publisher.Flux;
@@ -8,6 +10,11 @@ import reactor.core.publisher.Mono;
 
 public interface AccountRepository {
     Mono<Account> findById(AccountId id);
+
+    Mono<Balance> balanceOf(AccountId id);
+
+    /** Crea la cuenta con saldo cero. Falla con {@link AccountNumberTakenException} si el número ya existe. */
+    Mono<Void> open(Account account);
 
     /** Bloquea ambas cuentas en un orden estable y devuelve su estado ya protegido (ADR-002). */
     Flux<Account> lock(AccountId first, AccountId second);

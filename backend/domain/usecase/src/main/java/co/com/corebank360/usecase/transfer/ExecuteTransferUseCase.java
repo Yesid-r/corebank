@@ -14,11 +14,13 @@ import co.com.corebank360.model.ledger.gateways.LedgerRepository;
 import co.com.corebank360.model.shared.BusinessException;
 import co.com.corebank360.model.shared.CustomerId;
 import co.com.corebank360.model.shared.ErrorCode;
+import co.com.corebank360.model.shared.TransferId;
 import co.com.corebank360.model.shared.gateways.UnitOfWork;
 import co.com.corebank360.model.transfer.RejectionReason;
 import co.com.corebank360.model.transfer.Transfer;
 import co.com.corebank360.model.transfer.TransferOrder;
 import co.com.corebank360.model.transfer.gateways.TransferRepository;
+import co.com.corebank360.usecase.shared.AccountOwnership;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -34,7 +36,7 @@ public class ExecuteTransferUseCase {
     private static final int ACCOUNTS_IN_A_TRANSFER = 2;
 
     private final UnitOfWork unitOfWork;
-    private final CustomerRepository customers;
+    private final AccountOwnership ownership;
     private final AccountRepository accounts;
     private final IdempotencyRepository idempotency;
     private final TransferRepository transfers;
@@ -46,7 +48,7 @@ public class ExecuteTransferUseCase {
                                   IdempotencyRepository idempotency, TransferRepository transfers,
                                   LedgerRepository ledger, OutboxRepository outbox, Clock clock) {
         this.unitOfWork = unitOfWork;
-        this.customers = customers;
+        this.ownership = new AccountOwnership(customers, accounts);
         this.accounts = accounts;
         this.idempotency = idempotency;
         this.transfers = transfers;
@@ -61,14 +63,8 @@ public class ExecuteTransferUseCase {
     }
 
     private Mono<Customer> authorize(TransferCommand command) {
-        return customers.findByIdentitySubject(command.identitySubject())
-                .switchIfEmpty(sourceNotFound())
-                .flatMap(customer -> customer.isActive() ? Mono.just(customer)
-                        : fail(ErrorCode.CUSTOMER_NOT_OPERATIONAL, "El cliente no está activo"))
-                .flatMap(customer -> accounts.findById(command.order().source())
-                        .filter(account -> account.belongsTo(customer.id()))
-                        .switchIfEmpty(sourceNotFound())
-                        .thenReturn(customer));
+        return ownership.requireOwner(command.identitySubject(), command.order().source(),
+                () -> new BusinessException(ErrorCode.SOURCE_ACCOUNT_NOT_FOUND, "La cuenta origen no existe"));
     }
 
     private Mono<Transfer> executeOnce(CustomerId customer, IdempotencyKey key, TransferOrder order) {
@@ -83,7 +79,7 @@ public class ExecuteTransferUseCase {
     private Mono<Transfer> originalResult(CustomerId customer, IdempotencyKey key, Fingerprint fingerprint) {
         return idempotency.find(customer, key)
                 .flatMap(original -> original.fingerprint().equals(fingerprint)
-                        ? transfers.findById(original.transferId())
+                        ? transfers.findById(new TransferId(original.resultId()))
                         : fail(ErrorCode.IDEMPOTENCY_KEY_REUSED, "La clave ya se usó con otra solicitud"));
     }
 
@@ -134,11 +130,6 @@ public class ExecuteTransferUseCase {
     private static Fingerprint fingerprintOf(TransferOrder order) {
         return Fingerprint.of(order.source().value().toString(), order.destination().value().toString(),
                 order.amount().amount().toPlainString(), order.amount().currency().getCurrencyCode());
-    }
-
-    // La misma respuesta para "no existe" y "no es tuya": no revela qué cuentas existen.
-    private static <T> Mono<T> sourceNotFound() {
-        return fail(ErrorCode.SOURCE_ACCOUNT_NOT_FOUND, "La cuenta origen no existe");
     }
 
     private static <T> Mono<T> fail(ErrorCode code, String message) {

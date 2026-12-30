@@ -22,12 +22,12 @@ Una historia está hecha cuando sus criterios tienen una prueba automática, las
 | CB-002 | Modelo de dominio | P0 | 001 | 1, 5 | hecho |
 | CB-003 | Esquema de PostgreSQL y permisos | P0 | 001 | 1 | hecho |
 | CB-004 | Transferencia atómica e idempotente | P0 | 002, 003 | 2, 3, 4 | hecho |
-| CB-005 | Registrar clientes y abrir cuentas | P1 | 004 | 1 | siguiente |
-| CB-006 | API REST de transferencias | P1 | 004 | 4 | pendiente |
-| CB-007 | Seguridad con Keycloak | P1 | 006 | 9 | pendiente |
-| CB-008 | Consultar saldo y movimientos | P1 | 006 | | pendiente |
-| CB-009 | Trazas, métricas y llamadas bloqueantes en la API | P1 | 006 | 7 | pendiente |
-| CB-010 | Publicar eventos desde Outbox | P1 | 004 | 8 | pendiente |
+| CB-005 | Registrar clientes y abrir cuentas | P1 | 004 | 1 | hecho |
+| CB-006 | API REST de clientes, cuentas y transferencias | P1 | 005 | 4 | hecho |
+| CB-007 | Seguridad con Keycloak | P1 | 006 | 9 | hecho |
+| CB-008 | Consultar saldo y movimientos | P1 | 006 | | hecho |
+| CB-009 | Trazas, métricas y llamadas bloqueantes en la API | P1 | 006 | 7 | hecho |
+| CB-010 | Publicar eventos desde Outbox | P1 | 004 | 8 | siguiente |
 | CB-011 | Consumir eventos sin repetir efectos, con DLQ | P1 | 010 | 8 | pendiente |
 | CB-012 | Saldo histórico y reversos | P1 | 008 | 10 | pendiente |
 | CB-013 | Conciliación | P1 | 004 | 10 | pendiente |
@@ -69,8 +69,10 @@ Una historia está hecha cuando sus criterios tienen una prueba automática, las
 - Abrir una cuenta con fondos crea un asiento `OPENING` contra Fondeo.
 - El saldo reconstruido desde el ledger coincide con el operativo.
 - Si algo falla, no queda una cuenta a medias.
+- 15 aperturas simultáneas con la misma clave crean una sola cuenta.
+- La misma persona no se registra dos veces, ni al mismo tiempo.
 
-**CB-006 API de transferencias**
+**CB-006 API**
 - Cada resultado devuelve el código HTTP de `business-rules.md`.
 - Los errores usan Problem Details (RFC 9457) y no muestran detalles internos.
 - El contrato OpenAPI está publicado y una prueba lo comprueba.

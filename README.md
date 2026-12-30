@@ -4,12 +4,12 @@ Laboratorio de banca digital para practicar decisiones de nivel senior: dinero c
 
 ## Estado
 
-Funciona el núcleo: transferencias atómicas e idempotentes sobre PostgreSQL, comprobadas con pruebas. Todavía no hay API HTTP, así que la aplicación aún no recibe solicitudes. Lo que sigue está en el [backlog](docs/backlog.md).
+Funciona la API REST sobre PostgreSQL, comprobada con pruebas: registro de clientes, apertura de cuentas, transferencias atómicas e idempotentes, saldo y movimientos. Keycloak emite los tokens y la API comprueba cada uno. Lo que sigue está en el [backlog](docs/backlog.md).
 
 ## Requisitos
 
 - Java 25
-- Docker en ejecución; las pruebas levantan un PostgreSQL
+- Docker en ejecución; las pruebas levantan PostgreSQL y Keycloak
 
 ## Probar
 
@@ -26,14 +26,53 @@ Para ver solo las pruebas que protegen el dinero:
 ./gradlew :r2dbc-postgresql:test
 ```
 
-## Base de datos local
+## Servicios locales
 
 ```bash
 cp .env.example .env    # cambia las contraseñas
 docker compose up -d
 ```
 
-Crea la base de datos, aplica las migraciones y crea el usuario limitado de la API. `docker compose down` la detiene y conserva los datos.
+Crea la base de datos, aplica las migraciones, crea el usuario limitado de la API e inicia Keycloak en http://localhost:8081. `docker compose down` la detiene y conserva los datos.
+
+## Iniciar la API
+
+Con los servicios locales en marcha, usa las contraseñas que pusiste en `.env`:
+
+```bash
+cd backend
+DB_PASSWORD=tu-clave ./gradlew :app-service:bootRun
+```
+
+En PowerShell: `$env:DB_PASSWORD="tu-clave"; .\gradlew :app-service:bootRun`.
+
+Keycloak trae tres usuarios ficticios: `ana` y `luis` son clientes, y `operador` registra clientes y abre cuentas. Todos usan la contraseña `DEMO_USERS_PASSWORD`. Para pedir un token (necesita `jq`):
+
+```bash
+TOKEN=$(curl -s http://localhost:8081/realms/corebank/protocol/openid-connect/token \
+  -d grant_type=password -d client_id=corebank-terminal \
+  -d username=operador -d password=tu-clave-de-usuarios | jq -r .access_token)
+```
+
+Y para registrar a Ana. `identitySubject` es su identificador en Keycloak:
+
+```bash
+curl -i http://localhost:8080/api/v1/customers \
+  -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"identitySubject":"0197f000-0000-7000-8000-000000000001","document":{"type":"CC","number":"1000001"},"fullName":"Ana Prueba","email":"ana@example.com"}'
+```
+
+El contrato completo está en http://localhost:8080/openapi.yaml.
+
+## Ver trazas y métricas
+
+Es opcional y descarga unos 4 GB:
+
+```bash
+docker compose --profile telemetry up -d
+```
+
+Inicia la API con `SPRING_PROFILES_ACTIVE=telemetry` y abre http://localhost:3000. Cada respuesta de error trae un `traceId`: búscalo en Tempo, dentro de Explore, o en los logs de la API.
 
 ## Dónde está cada cosa
 
@@ -41,8 +80,10 @@ Crea la base de datos, aplica las migraciones y crea el usuario limitado de la A
 |---|---|
 | `backend/domain/model` | Entidades, reglas y puertos |
 | `backend/domain/usecase` | Casos de uso; empieza por `ExecuteTransferUseCase` |
-| `backend/infrastructure` | Adaptadores; aquí está el SQL |
+| `backend/infrastructure/entry-points` | API REST y su contrato `openapi.yaml` |
+| `backend/infrastructure/driven-adapters` | Adaptadores de salida; aquí está el SQL |
 | `database/migrations` | Esquema y permisos |
+| `identity` | Realm de ejemplo de Keycloak |
 | `docs/adr` | Decisiones grandes |
 | `docs/decisiones.md` | Decisiones pequeñas, explicadas para un junior |
 | `docs/diagramas` | Vistas 4+1 para draw.io |
@@ -54,8 +95,8 @@ Git Flow: `main` tiene lo entregado, `develop` integra y cada historia usa `feat
 
 ```bash
 git switch develop
-git switch -c feature/CB-005-clientes-y-cuentas
+git switch -c feature/CB-010-eventos
 # cambios, pruebas y commits
 git switch develop
-git merge --no-ff feature/CB-005-clientes-y-cuentas
+git merge --no-ff feature/CB-010-eventos
 ```

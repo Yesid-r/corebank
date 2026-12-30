@@ -93,7 +93,7 @@ La garantía es **al menos una vez**. El publicador puede caerse entre publicar 
 
 ## Seguridad
 
-- Keycloak emite el token; la API valida firma, emisor, audiencia y vencimiento. El scaffold no valida la audiencia, así que se agrega.
+- Keycloak emite el token; la API valida firma, emisor, audiencia y vencimiento.
 - El cliente se obtiene del `sub` del token, nunca del cuerpo de la solicitud.
 - Una cuenta ajena responde igual que una inexistente (404), para no revelar cuáles existen.
 - Los números de documento y los tokens no se escriben en los logs.
@@ -108,6 +108,7 @@ La garantía es **al menos una vez**. El publicador puede caerse entre publicar 
 | Datos | PostgreSQL 18; Flyway en un contenedor aparte |
 | Mensajería | RabbitMQ con Reactive Commons, la librería que integra el scaffold |
 | Identidad | Spring Security y Keycloak |
+| Observabilidad | OpenTelemetry; Grafana en local |
 | Pruebas | JUnit, StepVerifier, BlockHound, Testcontainers, ArchUnit, k6 |
 | Interfaz | Angular mínimo |
 

@@ -57,10 +57,10 @@ Viven en `domain/model`, en el paquete `gateways` de cada concepto. Los implemen
 | Puerto | Para qué | Lo implementa |
 |---|---|---|
 | `UnitOfWork` | Abrir la transacción | `r2dbc-postgresql` |
-| `CustomerRepository` | Buscar al titular por identidad | `r2dbc-postgresql` |
-| `AccountRepository` | Bloquear, debitar y acreditar | `r2dbc-postgresql` |
+| `CustomerRepository` | Registrar clientes y buscarlos | `r2dbc-postgresql` |
+| `AccountRepository` | Abrir, consultar el saldo, bloquear, debitar y acreditar | `r2dbc-postgresql` |
 | `TransferRepository` | Guardar y consultar transferencias | `r2dbc-postgresql` |
-| `LedgerRepository` | Agregar asientos y calcular saldos históricos | `r2dbc-postgresql` |
+| `LedgerRepository` | Agregar asientos, listar movimientos y calcular saldos históricos | `r2dbc-postgresql` |
 | `IdempotencyRepository` | Reservar la clave y leer el resultado original | `r2dbc-postgresql` |
 | `OutboxRepository` | Guardar, tomar y marcar eventos | `r2dbc-postgresql` |
 | `ReconciliationRepository` | Comparar saldos y ledger en una consulta | `r2dbc-postgresql` |
