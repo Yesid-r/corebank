@@ -44,7 +44,7 @@ En Windows se usa `.\gradlew`. `ArchitectureTest` guarda rutas absolutas, pero e
 | `EventsGateway` publica directamente en RabbitMQ | `ExecuteTransfer` no lo usa. Guarda en Outbox, y solo `PublishOutbox` llama a `EventsGateway` |
 | `AuthorizationJwt` valida emisor y `azp`, pero no la audiencia | Agregar un validador de `aud` |
 | Casi todas las reglas de `ArchitectureTest` solo escriben una advertencia | Poner las reglas propias en otra prueba que sí falle. El archivo generado pide no modificarlo |
-| El pool de R2DBC trae 15 conexiones fijas en el código | Llevarlo a configuración y ajustarlo con k6 |
+| El pool de R2DBC trae 15 conexiones fijas en el código | Está en la configuración. Se queda en 15: con 8 rinde menos y con 30 no rinde más ([medición](../carga.md)) |
 
 ## Consecuencias
 

@@ -24,7 +24,7 @@ La base de datos protege el ledger con permisos sin `UPDATE` ni `DELETE`, y con 
 ## Consecuencias
 
 - El saldo se puede reconstruir en cualquier momento.
-- Una cuenta con muchas transferencias simultáneas las procesa de una en una. Se medirá con k6.
+- Una cuenta con muchas transferencias simultáneas las procesa de una en una. Medido con k6: unas 190 por segundo ([resultados](../carga.md)).
 - El ledger crece sin límite. Particionarlo queda fuera de esta versión.
 
 **Se revisa si** una cuenta necesita más transferencias por segundo de las que admite una sola fila bloqueada.
