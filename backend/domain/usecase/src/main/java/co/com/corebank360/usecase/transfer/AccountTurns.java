@@ -31,7 +31,7 @@ class AccountTurns {
                                 "La cuenta tiene muchas operaciones en curso")));
     }
 
-    private boolean take(AccountId source, AccountId destination) {
+    private AccountId take(AccountId source, AccountId destination) {
         take(source);
         try {
             take(destination);
@@ -39,7 +39,7 @@ class AccountTurns {
             release(source);
             throw noTurn;
         }
-        return true;
+        return source; // Mono.using exige un valor; basta con uno.
     }
 
     private void take(AccountId account) {

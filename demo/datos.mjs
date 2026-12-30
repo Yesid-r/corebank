@@ -15,6 +15,8 @@ const CUSTOMERS = [
   { user: 2, fullName: "Luis Prueba", accounts: [["SAVINGS", "1000000.00"]] },
 ];
 
+await ready('Keycloak', `${IDENTITY}/realms/corebank`);
+await ready('la API', `${API}/actuator/health`);
 const token = await operatorToken();
 for (const { user, fullName, accounts } of CUSTOMERS) {
   const customer = await post("/api/v1/customers", {
@@ -37,6 +39,21 @@ for (const { user, fullName, accounts } of CUSTOMERS) {
       `${fullName}: cuenta ${account.number} con $ ${initialDeposit}`,
     );
   }
+}
+
+/** Recién iniciado, un servicio tarda en responder. Espera hasta dos minutos. */
+async function ready(name, url) {
+  for (let attempt = 0; attempt < 60; attempt++) {
+    const response = await fetch(url).catch(() => null);
+    if (response?.ok) {
+      return;
+    }
+    if (attempt === 0) {
+      console.log(`Esperando a ${name}…`);
+    }
+    await new Promise((resolve) => setTimeout(resolve, 2000));
+  }
+  throw new Error(`${name} no responde en ${url}. ¿Está en marcha?`);
 }
 
 async function operatorToken() {
