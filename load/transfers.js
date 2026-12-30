@@ -8,6 +8,7 @@ const IDENTITY = __ENV.IDENTITY_URL || 'http://localhost:8081';
 const PASSWORD = __ENV.DEMO_USERS_PASSWORD;
 const SECONDS = Number(__ENV.SECONDS || 60);
 const WARM_UP = 20;
+const TOGETHER = Boolean(__ENV.TOGETHER); // Ambos a la vez: ¿una cuenta muy activa perjudica a las demás?
 const ACCOUNTS_PER_CUSTOMER = 100;
 const INITIAL_DEPOSIT = 10000000;
 
@@ -35,7 +36,7 @@ export const options = {
     // Java compila mientras trabaja: los primeros segundos son más lentos y no se informan.
     calentamiento: arrivals('spread', 100, 0, WARM_UP),
     repartidas: arrivals('spread', __ENV.SPREAD_RATE || 100, WARM_UP + 5),
-    una_cuenta: arrivals('single', __ENV.SINGLE_RATE || 50, WARM_UP + SECONDS + 15),
+    una_cuenta: arrivals('single', __ENV.SINGLE_RATE || 50, TOGETHER ? WARM_UP + 5 : WARM_UP + SECONDS + 15),
   },
   setupTimeout: '2m',
   teardownTimeout: '2m',
