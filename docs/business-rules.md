@@ -89,7 +89,7 @@ K debe ser anterior a cualquier transacción que siga abierta. De lo contrario, 
 | Cuenta que no está `ACTIVE` | 422 `ACCOUNT_NOT_OPERATIONAL` | Sí |
 | Misma clave con otra solicitud | 422 `IDEMPOTENCY_KEY_REUSED` | No |
 | La solicitud original sigue en curso | 409 | No |
-| Cuenta muy disputada, se agotó la espera | 503 con `Retry-After` | No |
+| Cuenta con demasiadas transferencias a la vez, se agotó la espera | 503 con `Retry-After` | No |
 
 ## Resultados al registrar clientes y abrir cuentas
 

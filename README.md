@@ -88,6 +88,7 @@ Inicia la API con `SPRING_PROFILES_ACTIVE=telemetry` y abre http://localhost:300
 | `load` | Prueba de carga; resultados en `docs/carga.md` |
 | `docs/adr` | Decisiones grandes |
 | `docs/decisiones.md` | Decisiones pequeñas, explicadas para un junior |
+| `docs/incidentes` | Fallas provocadas, con su diagnóstico y arreglo |
 | `docs/diagramas` | Vistas 4+1 para draw.io |
 | `docs/serie-videos.md` | Episodios y su relación con el código |
 
