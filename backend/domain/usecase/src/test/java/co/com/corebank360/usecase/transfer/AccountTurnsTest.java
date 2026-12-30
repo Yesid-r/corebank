@@ -27,6 +27,7 @@ class AccountTurnsTest {
     @Test
     void aBusyAccountDoesNotTakeTheTurnsOfTheOthers() {
         Disposable shopSales = fill(SHOP);
+        assertEquals(1 + AccountTurns.PER_ACCOUNT, turns.accountsInProgress());
 
         // La cuenta ocupada puede ser la que paga o la que recibe.
         for (var busy : new Mono<?>[] {turn(SHOP, AccountId.next()), turn(AccountId.next(), SHOP)}) {
