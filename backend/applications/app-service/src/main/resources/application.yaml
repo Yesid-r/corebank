@@ -39,6 +39,13 @@ app:
       listen-replies: false # No se usan respuestas por RabbitMQ.
       mandatory: true # Un evento que ninguna cola recibe cuenta como no publicado.
       send-timeout: "3s"
+      with-dlq-retry: true # Entre intentos el mensaje espera en RabbitMQ, no en la memoria de la API.
+      max-retries: 3
+      retry-delay: 5000 # RabbitMQ lo guarda en la cola: para cambiarlo hay que borrar corebank360.subsEvents.DLQ.
+      handler-timeout: "10s"
+      prefetch-count: 10
+      flux:
+        max-concurrency: 5 # Deja conexiones del pool para las solicitudes de los clientes.
       connection-properties:
         host: "${RABBIT_HOST:localhost}"
         port: "${RABBIT_PORT:5672}"

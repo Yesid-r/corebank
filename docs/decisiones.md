@@ -371,3 +371,33 @@ Cada una responde tres cosas: qué se hizo, por qué, y qué pasaría con la opc
 **Por qué:** si RabbitMQ no responde, el lote espera un tiempo límite de 3 segundos y no 100 seguidos. Además, un evento defectuoso no detiene a los demás.
 
 **El costo:** pueden llegar en otro orden. Ya estaba aceptado, porque con dos copias de la API tampoco hay orden.
+
+## 44. Reconocer un evento repetido con la base de datos, no con la memoria
+
+**Qué:** el consumidor guarda el identificador del evento y su efecto en la misma transacción. Si el identificador ya existe, no hace nada.
+
+**Por qué:** si se guardaran por separado, una caída entre los dos pasos perdería el efecto o lo repetiría. Y consultar primero para insertar después falla cuando las dos copias llegan a la vez: ambas ven que no existe.
+
+**La opción obvia:** una lista de identificadores en memoria. Se pierde al reiniciar y cada copia de la aplicación tendría la suya.
+
+## 45. Una cola llamada DLQ que no guarda los mensajes fallidos
+
+**Qué:** la aplicación crea su propia cola, `corebank360.deadLetters`, y no procesa ningún evento hasta que exista.
+
+**Por qué:** Reactive Commons crea una cola terminada en `.DLQ`, pero solo la usa como sala de espera entre intentos. Cuando se agotan, publica el mensaje con el sufijo `.dlq`; si nadie lo recibe, lo descarta sin que falle nada.
+
+**Lo que se aprende:** un nombre no es una garantía. La prueba hace fallar un mensaje de verdad y comprueba que quedó guardado.
+
+## 46. Reprocesar desde Outbox
+
+**Qué:** para reprocesar, un operador marca el evento como pendiente y el publicador lo envía con el mismo identificador.
+
+**Por qué:** Outbox conserva el evento original y quienes ya lo procesaron lo reconocen. La copia de la cola queda como evidencia hasta que alguien la borra.
+
+**La opción obvia:** mover mensajes a mano entre colas. Depende de la consola, no deja registro y permite reenviar un contenido alterado.
+
+## 47. Una excepción pequeña para BlockHound
+
+**Qué:** se permiten las esperas dentro del método con el que el cliente de RabbitMQ lee sus respuestas.
+
+**Por qué:** usa candados de microsegundos en su propio hilo, que no atiende solicitudes. La excepción nombra ese método y nada más: permitir todo el paquete escondería un problema real.

@@ -1,0 +1,10 @@
+dependencies {
+    implementation project(':model')
+    implementation project(':usecase')
+    implementation 'org.reactivecommons:async-commons-rabbit-starter:7.9.0'
+    implementation 'org.springframework.boot:spring-boot-autoconfigure'
+    implementation 'tools.jackson.core:jackson-databind'
+}
+
+// Las pruebas de mutación se quedan en el dominio.
+tasks.matching { it.name == 'pitest' }.configureEach { enabled = false }

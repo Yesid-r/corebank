@@ -15,4 +15,7 @@ public interface OutboxRepository {
     Flux<PendingEvent> takePending(int limit);
 
     Mono<Void> markPublished(List<UUID> eventIds);
+
+    /** Lo deja listo para salir otra vez con el mismo identificador. Devuelve {@code false} si no existe. */
+    Mono<Boolean> markPending(UUID eventId);
 }

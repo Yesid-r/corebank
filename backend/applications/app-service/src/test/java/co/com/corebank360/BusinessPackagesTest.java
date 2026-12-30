@@ -18,7 +18,7 @@ class BusinessPackagesTest {
             .importPackages(ROOT + "model", ROOT + "usecase");
 
     @ParameterizedTest
-    @ValueSource(strings = {"customer", "account", "transfer", "ledger", "idempotency", "event"})
+    @ValueSource(strings = {"customer", "account", "transfer", "ledger", "idempotency", "event", "audit"})
     void aBusinessPackageOnlyKnowsItselfAndShared(String name) {
         classes().that().resideInAPackage(ROOT + "model." + name + "..")
                 .should().onlyDependOnClassesThat().resideInAnyPackage(

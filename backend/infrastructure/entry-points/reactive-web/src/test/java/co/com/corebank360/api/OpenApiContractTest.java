@@ -8,6 +8,7 @@ import co.com.corebank360.model.transfer.RejectionReason;
 import co.com.corebank360.usecase.account.GetBalanceUseCase;
 import co.com.corebank360.usecase.account.OpenAccountUseCase;
 import co.com.corebank360.usecase.customer.RegisterCustomerUseCase;
+import co.com.corebank360.usecase.event.RepublishEventUseCase;
 import co.com.corebank360.usecase.ledger.ListMovementsUseCase;
 import co.com.corebank360.usecase.transfer.ExecuteTransferUseCase;
 import java.lang.reflect.RecordComponent;
@@ -51,6 +52,8 @@ class OpenApiContractTest {
     private GetBalanceUseCase getBalance;
     @MockitoBean
     private ListMovementsUseCase listMovements;
+    @MockitoBean
+    private RepublishEventUseCase republishEvent;
 
     private Map<String, Object> contract;
 
