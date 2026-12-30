@@ -9,7 +9,7 @@ Funciona la API REST sobre PostgreSQL, comprobada con pruebas: registro de clien
 ## Requisitos
 
 - Java 25
-- Docker en ejecución; las pruebas levantan PostgreSQL y Keycloak
+- Docker en ejecución; las pruebas levantan PostgreSQL, Keycloak y RabbitMQ
 
 ## Probar
 
@@ -33,7 +33,7 @@ cp .env.example .env    # cambia las contraseñas
 docker compose up -d
 ```
 
-Crea la base de datos, aplica las migraciones, crea el usuario limitado de la API e inicia Keycloak en http://localhost:8081. `docker compose down` la detiene y conserva los datos.
+Crea la base de datos, aplica las migraciones, crea el usuario limitado de la API e inicia Keycloak en http://localhost:8081 y RabbitMQ, con su consola en http://localhost:15672. `docker compose down` los detiene y conserva los datos.
 
 ## Iniciar la API
 
@@ -41,10 +41,10 @@ Con los servicios locales en marcha, usa las contraseñas que pusiste en `.env`:
 
 ```bash
 cd backend
-DB_PASSWORD=tu-clave ./gradlew :app-service:bootRun
+DB_PASSWORD=tu-clave RABBIT_PASSWORD=tu-otra-clave ./gradlew :app-service:bootRun
 ```
 
-En PowerShell: `$env:DB_PASSWORD="tu-clave"; .\gradlew :app-service:bootRun`.
+En PowerShell: `$env:DB_PASSWORD="tu-clave"; $env:RABBIT_PASSWORD="tu-otra-clave"; .\gradlew :app-service:bootRun`.
 
 Keycloak trae tres usuarios ficticios: `ana` y `luis` son clientes, y `operador` registra clientes y abre cuentas. Todos usan la contraseña `DEMO_USERS_PASSWORD`. Para pedir un token (necesita `jq`):
 

@@ -66,6 +66,9 @@ class BankApiIntegrationTest {
         properties.add("adapters.r2dbc.port", () -> POSTGRES.getMappedPort(5432));
         properties.add("adapters.r2dbc.database", POSTGRES::getDatabaseName);
         properties.add("adapters.r2dbc.password", () -> "solo-pruebas");
+        // Nadie escucha en ese puerto: todo lo que se prueba aquí debe funcionar sin RabbitMQ.
+        properties.add("RABBIT_PORT", () -> 1);
+        properties.add("RABBIT_PASSWORD", () -> "solo-pruebas");
         properties.add("IDENTITY_ISSUER", BankApiIntegrationTest::issuer);
     }
 

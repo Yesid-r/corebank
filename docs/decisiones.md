@@ -339,3 +339,35 @@ Cada una responde tres cosas: qué se hizo, por qué, y qué pasaría con la opc
 **Cómo se descubrió:** una prueba falló solo algunas veces. Repetirla hasta que pasara habría escondido el problema. Las fechas guardadas mostraron que el reloj de Docker en Windows había retrocedido casi un segundo.
 
 **Lo que se aprende:** el orden lo da el bloqueo de la cuenta, no el reloj. Por eso el extracto se pagina por número de línea y no por fecha.
+
+## 40. Una confirmación de RabbitMQ no significa que alguien recibió el evento
+
+**Qué:** la API publica con `mandatory`. Si ninguna cola recibe el evento, RabbitMQ lo devuelve y sigue pendiente en Outbox.
+
+**Por qué:** RabbitMQ confirma también los mensajes que ninguna cola recibe, y después los descarta. Marcar el evento como publicado sería perderlo.
+
+**La opción obvia:** activar las confirmaciones y dar el tema por resuelto. Funciona hasta el día en que alguien borra una cola.
+
+## 41. Una librería puede cambiar piezas que no son suyas
+
+**Qué:** la configuración de Reactive Commons se carga al final, después de la de Spring Boot.
+
+**Por qué:** la librería crea un convertidor de JSON y un registro de métricas si todavía no existen. Cargada primero, los suyos reemplazaban a los de toda la aplicación: los errores de la API perdieron el `code` y el `traceId`, y las métricas habrían dejado de llegar a Grafana.
+
+**Cómo se descubrió:** fallaron pruebas de la API que no tienen relación con RabbitMQ. Por eso se corren todas y no solo las del cambio.
+
+## 42. RabbitMQ caído no significa API caída
+
+**Qué:** `/actuator/health` no incluye a RabbitMQ.
+
+**Por qué:** un orquestador reinicia o deja de enviar solicitudes a una aplicación que no está sana. La API puede mover dinero sin RabbitMQ, porque los eventos esperan en Outbox. Incluirlo convertiría una demora en los avisos en una caída del banco.
+
+**Cómo se vigila:** con la métrica de publicaciones fallidas, que sirve para una alerta.
+
+## 43. Publicar el lote a la vez, no uno por uno
+
+**Qué:** los 100 eventos de un lote se envían a la vez y se marcan solo los confirmados.
+
+**Por qué:** si RabbitMQ no responde, el lote espera un tiempo límite de 3 segundos y no 100 seguidos. Además, un evento defectuoso no detiene a los demás.
+
+**El costo:** pueden llegar en otro orden. Ya estaba aceptado, porque con dos copias de la API tampoco hay orden.
